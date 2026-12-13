@@ -1,0 +1,307 @@
+'use strict';
+(() => {
+ const dialog=$('usageDialog'), content=$('usageContent');
+ let ticket=0, current=null;
+ const trail=[];
+ function element(tag,text,cls) {
+  const node=document.createElement(tag);
+  if(text!=null)node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
+ }
+ function link(label,url) {
+  const a=element('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
+ }
+ function image(src) {
+  const img=element('img');img.alt='';img.loading='lazy';img.src=src;img.onerror=()=>img.remove();return img;
+ }
+ function paintLinks(links) {
+  $('usageLinks').replaceChildren(element('span','외부 링크'),...links.map(([name,url])=>link(name,url)));
+ }
+ function section(title,rows,empty) {
+  const box=element('section'),heading=element('h3',title);box.append(heading);
+  if(!rows.length){box.append(element('p',empty,'usage-note'));return box;}
+  heading.append(element('small',rows.length+'건'));const list=element('ul',null,'use-grid');
+  for(const row of rows) {
+   const li=element('li'),info=element('div');
+   const icon=row.image||itemImages.get(canon(row.target||row.name));
+   if(icon)li.append(image(icon));
+   const target=row.target || (row.kind==='craft' && !/→| · |제작$|제작 재료$|주술비법 적용|주술 적용/.test(row.name) ? row.name : null);
+   if(target){
+    const next=element('button',row.name,'usage-next');
+    next.type='button';next.setAttribute('aria-label',target+' 가격과 사용처 보기');
+    next.onclick=()=>{trail.push(current);openItem({name:target},true,true);};info.append(next);
+   }else info.append(element('strong',row.name));
+   if(row.qty!=null || !['other','system'].includes(row.kind))info.append(element('span',row.qty==null?'필요 수량 미확인':currency.format(row.qty)+'개 필요','use-qty'));
+   if(row.preview)info.append(element('small',row.preview,'result-effect'));
+   if(row.detail)info.append(element('small',row.detail));
+   if(row.source)info.append(link('출처',row.source));
+   li.append(info);list.append(li);
+  }
+  box.append(list);return box;
+ }
+ function factBlock(fact) {
+  const box=element('div',null,'knowledge-fact');
+  box.append(element('p',fact.text));
+  if(fact.detail)box.append(element('p',fact.detail,'usage-note'));
+  if(fact.source)box.append(link('설명 출처',fact.source));
+  return box;
+ }
+ function gearPanel(gear) {
+  const box=element('section',null,'equipment-panel');
+  box.append(element('h3','장비 정보'));
+  function tags(title,values) {
+   if(!values.length)return;
+   const group=element('div',null,'equipment-group'), chips=element('div',null,'equipment-tags');
+   group.append(element('h4',title));
+   for(const value of values)chips.append(element('span',value));
+   group.append(chips);box.append(group);
+  }
+  const effects=gear.notes?.length ? gear.notes : gear.options;
+  const headline=gear.highlight || gear.skills.find(skill=>skill.detail)?.detail || effects[0];
+  if(headline){
+   const overview=element('section',null,'gear-overview');
+   overview.append(element('h4','핵심 착용 효과'),element('p',headline));
+   const lines=effects.filter(line=>line!==headline);
+   if(lines.length){
+    const more=element('details'),list=element('ul',null,'equipment-options');
+    more.append(element('summary','적용 조건과 추가 효과 · '+lines.length+'건'));
+    for(const line of lines)list.append(element('li',line));
+    more.append(list);overview.append(more);
+   }
+   box.append(overview);
+  }
+  tags('착용 조건',gear.requirements);
+  tags('능력치',gear.stats);
+  if(gear.skills.length){
+   box.append(element('h4','장착 스킬'));
+   for(const skill of gear.skills){
+    const card=element('article',null,'equipment-skill'),meta=element('dl');
+    card.append(element('h5',skill.name));
+    if(skill.detail && skill.detail!==headline)card.append(element('p',skill.detail));
+    for(const [field,label] of [['cast','시전 방식'],['mp','소모 MP'],['cooldown','재사용'],['range','시전 거리'],['area','시전 범위'],['target','대상·범위']]){
+     if(skill[field]==null || skill[field]==='')continue;
+     const pair=element('div');pair.append(element('dt',label),element('dd',String(skill[field])));meta.append(pair);
+    }
+    if(meta.childElementCount)card.append(meta);
+    if(skill.source)card.append(link('스킬 출처',skill.source));
+    box.append(card);
+   }
+  }
+  if(gear.notes?.length && gear.options.length){
+   const list=element('ul',null,'equipment-options');box.append(element('h4','장착 옵션'));
+   for(const text of gear.options)list.append(element('li',text));
+   box.append(list);
+  }
+  if(gear.setInfo?.length)for(const info of gear.setInfo)box.append(setPanel(info));else tags('세트 효과',gear.sets);
+  const refs=element('div',null,'equipment-refs');
+  for(const url of gear.sources){
+   const host=new URL(url).hostname.replace(/^www\./,'');
+   refs.append(link(({'gersang.co.kr':'거상 공식','gerniverse.app':'거니버스','gersangjjang.com':'거상짱','gerinee.com':'거리니닷컴'})[host]||host,url));
+  }
+  if(refs.childElementCount)box.append(refs);
+  return box;
+ }
+
+ function itemChip(name,note) {
+  const chip=element('button',null,'item-chip');chip.type='button';
+  const icon=itemImages.get(canon(name.replace(/^<[^>]+>\s*/,'').replace(/^\S+\s+(?=\S)/,'')))||itemImages.get(canon(name));
+  if(icon)chip.append(image(icon));
+  chip.append(element('span',name));
+  if(note)chip.append(element('small',note));
+  chip.onclick=()=>{trail.push(current);openItem({name},true,true);};
+  return chip;
+ }
+ function setPanel(info) {
+  const box=element('section',null,'set-panel');
+  const head=element('div',null,'set-head');
+  head.append(element('h4','세트 정보'),element('span',info.name+' 세트','set-badge'));
+  box.append(head);
+  const others=info.members.filter(name=>canon(name)!==canon(current.row.name.replace(/^<[^>]+>\s*/,'')));
+  box.append(element('h5','세트 구성 · 다른 부위 '+others.length+'부위'));
+  const members=element('div',null,'item-chip-grid');
+  for(const name of others)members.append(itemChip(name));
+  box.append(members);
+  box.append(element('h5','세트 효과'));
+  if(info.totals.length){
+   const total=element('div',null,'set-total');
+   total.append(element('strong','합'));
+   for(const t of info.totals){
+    const cell=element('div');cell.append(element('small',t.label),element('strong',t.value+t.unit));total.append(cell);
+   }
+   box.append(total);
+  }
+  const tiers=element('div',null,'set-tiers');
+  const max=Math.max(...info.tiers.map(t=>t.count),2);
+  for(let count=2;count<=max+1;count++){
+   const tier=info.tiers.find(t=>t.count===count);
+   const cell=element('div',null,'set-tier'+(tier?'':' empty'));
+   cell.append(element('strong',count+'세트'),element('span',tier?tier.effect:'없음'));
+   tiers.append(cell);
+  }
+  box.append(tiers);
+  if(info.spellGroups.length){
+   box.append(element('h5','주술 부여 장비'));
+   for(const group of info.spellGroups){
+    const groupBox=element('div',null,'spell-group');
+    groupBox.append(element('strong',group.prefix+' '+group.items.length+'부위'));
+    const grid=element('div',null,'item-chip-grid');
+    for(const name of group.items)grid.append(itemChip(name));
+    groupBox.append(grid);box.append(groupBox);
+   }
+  }
+  return box;
+ }
+ function knowledgePanel(data) {
+  const box=element('section',null,'knowledge-panel');
+  box.append(element('h3','품목 설명과 효과'));
+  const {primary,description,reference}=data.knowledge||{};
+  if(primary)box.append(factBlock(primary));
+  if(description && description.text!==primary?.text)box.append(factBlock(description));
+  if(!primary && !description && !data.equipment){
+   const first=data.rows.find(row=>row.kind!=='other');
+   if(first){
+    const verbs={craft:'제작·강화에',mercenary:'고용·전직·각성에',quest:'퀘스트에',system:'콘텐츠에'};
+    box.append(element('p',first.name+' '+verbs[first.kind]+(first.qty==null?' 사용됩니다.':' '+currency.format(first.qty)+'개가 필요합니다.')));
+    if(first.source)box.append(link('사용처 출처',first.source));
+   } else box.append(element('p','국내 자료에서 이 품목의 효과를 아직 확인하지 못했어요.','usage-note'));
+  }
+  if(reference){
+   const more=element('details');more.append(element('summary','해외 도감 장비 정보'),factBlock(reference));box.append(more);
+  }
+  return box;
+ }
+ function recipePanel(r) {
+  const box=element('section',null,'set-panel');
+  const head=element('div',null,'set-head');
+  head.append(element('h4','제작 정보'),element('span','통합제작','set-badge'));box.append(head);
+  const meta=[r.npc,r.place].filter(Boolean).join(' · ');
+  if(meta)box.append(element('p',meta,'usage-note'));
+  if(r.cost!=null)box.append(element('p','제작 비용 '+currency.format(r.cost)+'냥','usage-note'));
+  if(r.outputQty>1)box.append(element('p','1회 제작 시 '+r.outputQty+'개','usage-note'));
+  const chips=element('div',null,'item-chip-grid');
+  for(const m of r.materials||[])chips.append(itemChip(m.name,'×'+m.qty));
+  box.append(chips);
+  if(r.source)box.append(link('출처',r.source));
+  return box;
+ }
+ function paint(data) {
+  const groups=kind=>data.rows.filter(row=>row.kind===kind);
+  const list=element('div',null,'usage-categories');
+  const panels=element('div');
+  const kinds=[['craft','아이템 제작·강화'],['mercenary','용병 고용·전직·각성'],['quest','퀘스트 제출'],['system','콘텐츠·시스템']];
+  if(groups('other').length)kinds.push(['other','기타·직접 사용']);
+  let first=kinds.some(pair=>pair[0]===current.kind)&&current.kind || kinds.find(([kind])=>groups(kind).length)?.[0]||'craft';
+  const buttons=new Map();
+  const select=kind=>{
+    current.kind=kind;
+    for(const [key,btn] of buttons)btn.setAttribute('aria-pressed', String(key===kind));
+    const domestic=groups(kind), refs=(data.references||[]).filter(row=>row.kind===kind);
+    panels.replaceChildren(section(kinds.find(pair=>pair[0]===kind)[1],domestic,'국내 자료에서 확인한 사용처가 아직 없어요.'));
+    if(refs.length){
+      const more=element('details');more.append(element('summary','해외 도감 참고 '+refs.length+'건 · 주작 서버 미확인'));
+      more.append(section('해외 서버 자료',refs,''));panels.append(more);
+    }
+  };
+  list.setAttribute('role','group');list.setAttribute('aria-label','사용처 분류');
+  for(const [kind,title] of kinds){
+    const button=element('button',title+' '+groups(kind).length);
+    button.type='button';button.addEventListener('click',()=>select(kind));buttons.set(kind,button);list.append(button);
+  }
+  const sections=[];
+  if(data.variant)sections.push(element('p','기본 품목 '+data.variant.name+'의 정보를 함께 표시했어요. 강화·주술·거래불가 여부에 따라 실제 능력치와 가격은 다를 수 있어요.','usage-note'));
+  if(data.equipment)sections.push(gearPanel(data.equipment));
+  if(data.recipe)sections.push(recipePanel(data.recipe));
+  if(!data.equipment || data.knowledge?.description || data.knowledge?.reference || data.knowledge?.primary)sections.push(knowledgePanel(data));
+  content.replaceChildren(...sections,list,panels);select(first);
+  if(data.monsters?.length){
+   const more=element('details');more.append(element('summary','도감의 드랍 몬스터 '+data.monsters.length+'종'));
+   const list=element('ul',null,'use-grid');
+   for(const m of data.monsters){const li=element('li'),info=element('div');if(m.image)li.append(image(m.image));info.append(element('strong',m.name));if(m.location)info.append(element('small',m.location));li.append(info);list.append(li);}
+   more.append(list);content.append(more);
+  }
+  if(data.audit)content.append(element('p',data.audit.registered?'전체 품목 대조 대상 · 숫자는 국내 자료에서 확인한 사용처 수입니다.':'이 이름은 대조한 도감 목록에서 확인되지 않았습니다.','usage-note'));
+  if(!data.live)content.append(element('p',data.rows.length?'외부 도감 조회가 되지 않아 확인해 둔 자료를 표시했어요.':'외부 도감에서 이 품목의 사용처를 확인하지 못했어요.','usage-note'));
+  paintLinks(data.links);
+ }
+ function paintPrices(row,catalog,prices) {
+  const box=$('usagePrices');box.hidden=false;box.replaceChildren();
+  const listing=prices?.listing;
+  const base=$('bonus').value==='0';
+  const id=ids.get(canon(row.name)),local=id==null?null:DATA.items[id];
+  const exactLocal=local && useKey(local[0])===useKey(row.name);
+  const shop=catalog?(base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null):row.shop;
+  const importedMarket=exactLocal && livePrices.has(id)?local[2]:null;
+  const market=catalog?(listing?listing.amount:importedMarket??(exactLocal?local[2]:null)):row.auction;
+  for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
+   const part=element('div');part.append(element('small',label),element('strong',row.unavailable?'거래불가':value==null?(catalog&&listing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
+   if(catalog && mode==='m' && (listing||market!=null)){
+    const time=listing?.asOf?new Date(listing.asOf):null;
+    part.append(element('small',(listing?.source||'계산기에 저장된 시세')+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
+   }
+   box.append(part);
+  }
+ }
+ async function openItem(row, fromCatalog=false, continuing=false, kind=null) {
+  const token=++ticket;
+  if(!continuing)trail.length=0;
+  current={row,fromCatalog,kind};
+  $('usageBack').hidden=!trail.length;
+  $('usageTitle').textContent=row.name;$('usageGround').textContent=fromCatalog?'전체 품목 도감':activeGround('drops');
+  const icon=$('usageIcon'),src=iconUrl(row);icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
+  if(src)icon.src=src;else icon.removeAttribute('src');
+  paintPrices(row,fromCatalog,null);
+  $('usageMonsters').parentElement.hidden=fromCatalog;
+  if(!fromCatalog)$('usageMonsters').textContent=dropSourceLabel(row,DATA.composition[activeGround('drops')]);
+  paintLinks(itemReferenceLinks(row.name));
+  content.replaceChildren(element('p','사용처를 불러오는 중…','usage-note'));
+  if(!dialog.open)dialog.showModal();dialog.querySelector('.usage-scroll').scrollTop=0;
+  try{
+   const response=await fetch('/api/item-usage?v=360&name='+encodeURIComponent(row.name));
+   if(!response.ok)throw Error();
+   const data=await response.json();
+   if(dialog.open&&token===ticket){
+    paintPrices(row,fromCatalog,data.prices);
+    if(!src && data.image){icon.hidden=false;icon.src=data.image;}
+    if(data.rows.length && !confirmedUseKeys.has(useKey(row.name))){
+     recordItemUse(row.name);render();
+    }
+    paint(data);
+    const ext=document.documentElement.dataset.jujakPrices;
+    if(fromCatalog && !data.prices?.listing?.amount && ext && window.chrome?.runtime?.sendMessage){
+     chrome.runtime.sendMessage(ext,{type:'item-price',name:row.name}).then(quote=>{
+      if(dialog.open&&token===ticket&&quote&&!quote.error)paintPrices(row,fromCatalog,{...data.prices,listing:quote});
+     }).catch(()=>{});
+    }
+   }
+  }catch{if(dialog.open&&token===ticket)content.replaceChildren(element('p','조회에 실패했어요. 아래 도감 링크에서 확인할 수 있어요.'));}
+ }
+ $('items').addEventListener('click',event=>{
+  const trigger=event.target.closest('[data-usage]');
+  if(trigger){const row=visibleDropRows.get(Number(trigger.dataset.usage));if(row)openItem(row);}
+ });
+ const query=$('usageQuery'), options=$('usageOptions');
+ let timer;
+ query.addEventListener('input',()=>{
+  clearTimeout(timer);const term=query.value.trim();options.replaceChildren();if(!term)return;
+  timer=setTimeout(async()=>{
+   try{
+    const res=await fetch('/api/item-usage-names?q='+encodeURIComponent(term));
+    if(!res.ok)return;
+    const names=await res.json();
+    if(query.value.trim()===term)options.replaceChildren(...names.map(name=>{const node=element('option');node.value=name;return node;}));
+   }catch{}
+  },180);
+ });
+ $('usageSearchForm').addEventListener('submit',event=>{
+  event.preventDefault();const name=query.value.trim();if(name)openItem({name},true);
+ });
+ const linkedItem=new URLSearchParams(location.search).get('item');
+ if(linkedItem?.trim() && linkedItem.length<=100)openItem({name:linkedItem.trim()},true);
+ $('usageBack').onclick=()=>{
+  const previous=trail.pop();
+  if(previous)openItem(previous.row,previous.fromCatalog,true,previous.kind);
+ };
+ $('usageClose').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{ticket++;});
+})();

@@ -1,0 +1,39 @@
+const liveKey='jujak-geota-groups-v1';
+let imported=[];
+try{imported=JSON.parse(localStorage.getItem(liveKey)||'[]');}catch{}
+const canon=s=>s.normalize('NFKC').replace(/[\s_]/g,'').replace(/\(거래불가\)$/,'');
+const ids=new Map(DATA.items.map((x,i)=>[canon(x[0]),i]));
+const modes=new Map(Object.entries(DATA.defaults).map(([n,m])=>[canon(n),m]));
+for(const [, , ,rows] of DATA.places)for(const [id,,fixed] of rows){
+ if(fixed&&!modes.has(canon(DATA.items[id][0])))modes.set(canon(DATA.items[id][0]),fixed==='상재'?'s':'m');
+}
+for(const [n,m] of [['비영신검','s'],['철질려','s']])modes.set(canon(n),m);
+const liveMeta=new Map(),icons=new Map(),livePrices=new Map(),rawPrices=new Map();
+function integrate(g){
+ const existing=DATA.places.find(p=>canon(p[0])===canon(g.name));
+ const name=existing?.[0]||g.name;
+ const duplicate=liveMeta.has(name)&&liveMeta.get(name).id!==g.id;
+ const label=duplicate?g.name+' · '+g.location+' #'+g.id:name;
+ const old=DATA.places.find(p=>p[0]===label);
+ const rows=g.items.map(it=>{
+  const k=canon(it.name);let id=ids.get(k);
+  if(id==null){id=DATA.items.length;ids.set(k,id);DATA.items.push([it.name,null,null,'']);}
+  const item=DATA.items[id];
+  if(it.image)icons.set(id,it.image);
+  if(!g.source || (['saved','browser'].includes(g.source) && !(livePrices.get(id)>Date.parse(g.at)))){
+   if(it.shop!=null)item[1]=it.shop;
+   item[2]=it.market;livePrices.set(id,Date.parse(g.at));
+   if(it.rawShop!=null)rawPrices.set(id,[it.rawShop,it.bonus]);
+  }
+  if(it.unavailable)item[3]='x';
+  else if(/반지|가락지|지환/.test(it.name)&&!/제조서|거래불가|깨진|상자|조각|금강석가락지/.test(it.name))item[3]='r';
+  if(modes.has(k))DATA.defaults[item[0]]=modes.get(k);
+  return [id,it.profile.map(([w,c,m])=>[w,c,m]),'',[],it.profile.length===0,it.monsterNames];
+ });
+ const rec=[label,g.element,g.air,rows];
+ if(old)Object.assign(old,rec);else DATA.places.push(rec);
+ DATA.composition[label]=g.formation;
+ liveMeta.set(label,g);
+ return label;
+}
+for(const g of imported)integrate(g);

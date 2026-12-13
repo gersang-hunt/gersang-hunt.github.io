@@ -1,0 +1,26 @@
+{
+  "version": "0.36.0",
+  "generatedAt": "2026-12-13T01:02:19.113Z",
+  "confirmedUseKeys": 8940,
+  "files": [
+    "api-core.js",
+    "api-loader.js",
+    "app.js",
+    "browser-price",
+    "data.js",
+    "drop-sources.js",
+    "gersang-item-usage-audit.csv",
+    "guide.js",
+    "icons.js",
+    "index.html",
+    "item-links.js",
+    "item-ranking.js",
+    "item-usage.js",
+    "live.js",
+    "search.js",
+    "sessions.js",
+    "sim.js",
+    "style.css",
+    "views.js"
+  ]
+}
