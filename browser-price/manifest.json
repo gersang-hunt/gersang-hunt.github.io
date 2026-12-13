@@ -1,10 +1,10 @@
 {
  "manifest_version": 3,
  "name": "거상 주작 시세 연결",
- "version": "1.0.0",
+ "version": "1.0.1",
  "description": "주작 사냥터 계산기에서 선택한 몬스터의 거타 공개 단가를 조회합니다.",
  "background": {"service_worker":"prices.js"},
  "host_permissions": ["https://geota.co.kr/*"],
- "externally_connectable":{"matches":["https://geosang-jujak-hunt.paperyiguana32.chatgpt.site/*"]},
- "content_scripts":[{"matches":["https://geosang-jujak-hunt.paperyiguana32.chatgpt.site/*"],"js":["connect.js"],"run_at":"document_start"}]
+ "externally_connectable":{"matches":["https://gersang-hunt.github.io/*","https://geosang-jujak-hunt.paperyiguana32.chatgpt.site/*"]},
+ "content_scripts":[{"matches":["https://gersang-hunt.github.io/*","https://geosang-jujak-hunt.paperyiguana32.chatgpt.site/*"],"js":["connect.js"],"run_at":"document_start"}]
 }

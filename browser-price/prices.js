@@ -1,6 +1,6 @@
-const calculator='https://geosang-jujak-hunt.paperyiguana32.chatgpt.site';
+const ALLOWED_ORIGINS=new Set(['https://gersang-hunt.github.io','https://geosang-jujak-hunt.paperyiguana32.chatgpt.site']);
 chrome.runtime.onMessageExternal.addListener((msg,sender,reply)=>{
- if(sender.origin!==calculator || msg?.type!=='price' || !Number.isSafeInteger(msg.id) || msg.id<=0 || typeof msg.name!=='string' || msg.name.length>150)return;
+ if(!ALLOWED_ORIGINS.has(sender.origin) || msg?.type!=='price' || !Number.isSafeInteger(msg.id) || msg.id<=0 || typeof msg.name!=='string' || msg.name.length>150)return;
  const url=new URL('https://geota.co.kr/gersang/calculator/store');
  url.search=new URLSearchParams({serverId:'2',keyword:msg.name,monsterGroupId:String(msg.id)});
  fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)})
