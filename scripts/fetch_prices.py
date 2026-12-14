@@ -219,7 +219,6 @@ def main(argv=None) -> int:
             markets[key] = entry[2]
 
     results = {"ok": 0, "fail": []}
-    drop_names: dict[str, str] = {}
     lock_state = {"last": 0.0}
 
     def worker(group: dict):
@@ -235,7 +234,6 @@ def main(argv=None) -> int:
             return group, None, str(exc)
         return group, data, None
 
-    found_items = 0
     with ThreadPoolExecutor(max_workers=max(1, args.concurrency)) as pool:
         for index, (group, data, error) in enumerate(pool.map(worker, target), start=1):
             if error:
@@ -247,14 +245,12 @@ def main(argv=None) -> int:
                     if not name:
                         continue
                     key = norm(name)
-                    drop_names[key] = name
                     market = row.get("itemMarketPrice")
                     if market:
                         markets[key] = int(market)
                     sell = row.get("itemSellPrice")
                     if sell is not None and key not in items:
                         items[key] = {"name": name, "sell": int(sell), "store": bool(row.get("isExistStore"))}
-                    found_items += 1
             if index % 50 == 0 or index == len(target):
                 log(f"  {index}/{len(target)} · 성공 {results['ok']} · 실패 {len(results['fail'])} · {time.time() - started:.0f}s")
 
@@ -283,9 +279,11 @@ def main(argv=None) -> int:
                     items[key] = {"name": name, "sell": int(sell), "store": bool(row.get("isExistStore"))}
 
     # 육의전 시세는 현금화 기준값이라 0·null 은 "확인 불가"로 둔다.
+    # [판매가, 상재 특성 +30% 적용(1/0), 육의전 최저가]
+    # 거타 계산기의 상재가는 상점에 없는 품목(isExistStore=false)에만 +30%를 붙인다.
     out_items = {}
     for key, info in items.items():
-        entry = [info["sell"], 1 if info["store"] else 0, markets.get(key)]
+        entry = [info["sell"], 0 if info["store"] else 1, markets.get(key)]
         if entry[0] is None and entry[2] is None:
             continue
         out_items[info["name"]] = entry
@@ -294,7 +292,7 @@ def main(argv=None) -> int:
         "updatedAt": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "server": {"id": SERVER_ID, "name": SERVER_NAME},
         "source": f"{BASE}/gersang/calculator/store",
-        "note": "상재가 = 판매가(sellPrice) × 1.3(상재 특성) 적용값. store=1 이면 판매가 그대로.",
+        "note": "items[이름] = [판매가 sellPrice, 상재 특성 +30% 적용(1/0), 육의전 최저가]. bonus=1 이면 상재가 = 판매가 × 1.3.",
         "groups": {"total": len(groups), "refreshed": results["ok"], "failed": results["fail"][:50]},
         "items": out_items,
     }
