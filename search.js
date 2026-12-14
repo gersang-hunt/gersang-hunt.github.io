@@ -83,6 +83,14 @@ async function loadGroup(id,name,view='hunt'){
     return {...item,...q,shop:q.rawShop==null?null:q.bonus?Math.floor(q.rawShop*1.3):q.rawShop};
    })};
    for(const q of prices.values())g.items.push({...q,shop:q.rawShop==null?null:q.bonus?Math.floor(q.rawShop*1.3):q.rawShop,profile:[]});
+  }else if(priceSnapshot){
+   // 확장 프로그램이 없는 환경: 저장된 최신 시세 스냅숏을 적용한다.
+   g={...g,source:'snapshot',at:new Date(priceSnapshot.at).toISOString(),items:g.items.map(item=>{
+    const entry=snapshotPrices.get(canon(item.name));
+    if(!entry)return item;
+    const shop=snapshotShop(entry);
+    return {...item,rawShop:entry[0],bonus:!!entry[1],shop:shop==null?item.shop:shop,market:entry[2]==null?item.market:entry[2]};
+   })};
   }
   const label=integrate(g),row=DATA.places.find(p=>p[0]===label);
   places.set(label,{name:label,element:row[1],air:row[2],rows:row[3]});
@@ -102,7 +110,7 @@ async function loadGroup(id,name,view='hunt'){
   }
   field.input.value=g.name;
   field.results.replaceChildren();
-  field.status.textContent=g.items.length+'품목 · '+(g.source==='browser'?'내 브라우저에서 시세 조회':g.source?'실시간 시세 연결 안 됨 · 저장 자료 사용':'거타 시세 조회 완료');
+  field.status.textContent=g.items.length+'품목 · '+(g.source==='browser'?'내 브라우저에서 시세 조회':g.source==='snapshot'?'거타 시세 · 마지막 갱신 '+new Date(g.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST':g.source?'실시간 시세 연결 안 됨 · 저장 자료 사용':'거타 시세 조회 완료');
   if(quote?.error)field.status.textContent+=' · PC 조회 실패 ('+quote.error+')';
   save();
   if(activeHuntView===initialView){
@@ -114,6 +122,7 @@ async function loadGroup(id,name,view='hunt'){
 }
 
 if(document.documentElement.dataset.jujakPrices)$('priceStatus').textContent='연결됨 · 검색 결과를 선택하면 이 브라우저에서 거타 시세를 조회합니다.';
+else $('priceStatus').textContent='확장 프로그램이 없어도 사이트에 저장된 최신 주작 시세(주기적 자동 갱신)로 계산합니다. PC에서 직접 조회하려면 아래 순서로 연결하세요.';
 
 // Older caches stored prices and drop evidence together. Keep quotes while
 // refreshing the formation and probabilities from the current dataset.

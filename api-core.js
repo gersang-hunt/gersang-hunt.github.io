@@ -49386,6 +49386,9 @@ function rateRows(monster){
  return rows && new Set(rows.map(r=>r[0])).size===1 ? rows : [];
 }
 const fallbackCatalog=bundledGroups.map(g=>({...g,element:elements[g.elementType]||'미확인'}));
+// GitHub Pages처럼 정적 호스팅에서는 거타로 직접 요청할 수 없다(CORS).
+// 이때는 바로 저장된 편성·확률표로 넘어가 브라우저 콘솔 오류와 대기 시간을 없앤다.
+const staticHost=!(typeof WorkerGlobalScope!=='undefined'&&typeof self!=='undefined'&&self instanceof WorkerGlobalScope);
 let catalog,expires=0;
 async function upstream(path){
  const res=await fetch(origin+path,{signal:AbortSignal.timeout(20000)});
@@ -49395,6 +49398,7 @@ async function upstream(path){
 async function list(){
  if(catalog && expires>Date.now())return catalog;
  try{
+ if(staticHost)throw Error('정적 호스팅');
  const d=await (await upstream('/api/constants/monster-group')).json();
  if(!Array.isArray(d.result)||!d.result.length)throw Error('거타 검색 목록을 읽지 못했습니다.');
  catalog=d.result.map(x=>({id:x.monsterGroupId,name:x.name,location:x.spawnLocation,element:elements[x.elementType]||'미확인',image:x.image,members:x.groupInfos?.map(m=>[m.name,m.monsterCount,m.monsterId===x.monsterId?x.elementType:null])}));
@@ -49481,7 +49485,7 @@ const worker = {async fetch(request){
    const g=(await list()).find(x=>String(x.id)===url.searchParams.get('id'));if(!g)return Response.json({error:'편성을 찾을 수 없습니다.'},{status:404});
    const p='/gersang/calculator/store?serverId=2&keyword='+encodeURIComponent(g.name)+'&monsterGroupId='+g.id;
    let data;
-   try{data=buildGroup(g,pageData(await (await upstream(p)).text()));}
+   try{if(staticHost)throw Error('정적 호스팅');data=buildGroup(g,pageData(await (await upstream(p)).text()));}
    catch{
     const saved=savedDetails[g.id],base=bundledGroups.find(x=>x.id===g.id)||(g.members?.length?g:null);
     if(saved){data={...buildGroup(g,saved.detail),at:saved.at,source:'saved'};}

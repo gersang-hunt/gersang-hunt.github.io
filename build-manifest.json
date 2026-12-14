@@ -1,6 +1,6 @@
 {
-  "version": "0.36.0",
-  "generatedAt": "2026-12-13T01:02:19.113Z",
+  "version": "0.37.0",
+  "generatedAt": "2026-12-14T05:10:00.000Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
@@ -17,9 +17,12 @@
     "item-ranking.js",
     "item-usage.js",
     "live.js",
+    "prices-latest.json",
+    "scripts",
     "search.js",
     "sessions.js",
     "sim.js",
+    "snapshot.js",
     "style.css",
     "views.js"
   ]

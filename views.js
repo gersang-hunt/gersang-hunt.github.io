@@ -120,3 +120,19 @@ $('resetView').onclick=()=>{
  restoreConditions();
  finishReset(resetTitles[view]+' 초기화 완료 · 비교 시간 1시간');
 };
+
+// 상단 바가 두 줄로 늘어나도 메뉴 탭이 겹치지 않도록 실제 높이를 재서 맞춘다.
+function syncBarOffset(){
+ const bar=document.querySelector('.bar');
+ if(!bar)return;
+ const height=Math.round(bar.getBoundingClientRect().height);
+ if(height)document.documentElement.style.setProperty('--bar-offset',height+'px');
+}
+window.addEventListener('resize',syncBarOffset);
+window.addEventListener('load',syncBarOffset);
+if(document.fonts?.ready)document.fonts.ready.then(syncBarOffset).catch(()=>{});
+if(window.ResizeObserver){
+ const bar=document.querySelector('.bar');
+ if(bar)new ResizeObserver(syncBarOffset).observe(bar);
+}
+syncBarOffset();
