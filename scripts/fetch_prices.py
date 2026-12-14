@@ -69,10 +69,10 @@ def fetch(url: str, headers: dict, timeout: int = 45, retries: int = 2) -> str:
                 return res.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             last = exc
-            # 404/400 은 재시도해도 같다. 5xx·429 만 잠시 쉬고 다시 시도한다.
-            if exc.code in (400, 403, 404):
+            # 404/400 은 재시도해도 같다. 403(일시 차단)·5xx·429 는 잠시 쉬고 다시 시도한다.
+            if exc.code in (400, 404):
                 raise
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(2.5 * (attempt + 1))
         except Exception as exc:  # noqa: BLE001 - 네트워크 오류는 재시도
             last = exc
             time.sleep(1.5 * (attempt + 1))
@@ -257,6 +257,30 @@ def main(argv=None) -> int:
                     found_items += 1
             if index % 50 == 0 or index == len(target):
                 log(f"  {index}/{len(target)} · 성공 {results['ok']} · 실패 {len(results['fail'])} · {time.time() - started:.0f}s")
+
+    # 한 번 실패한 편성은 마지막에 천천히 한 번 더 시도한다(일시 차단·시간 초과 회복).
+    retry = [g for g in target if any(f["id"] == g["id"] and "HTTP" in f["error"] for f in results["fail"])]
+    if retry:
+        log(f"실패 {len(retry)}건 재시도…")
+        for group in retry:
+            time.sleep(1.5)
+            try:
+                data = fetch_group(group)
+            except Exception:  # noqa: BLE001
+                continue
+            results["fail"] = [f for f in results["fail"] if f["id"] != group["id"]]
+            results["ok"] += 1
+            for row in data.get("dropItemList") or []:
+                name = row.get("itemName")
+                if not name:
+                    continue
+                key = norm(name)
+                market = row.get("itemMarketPrice")
+                if market:
+                    markets[key] = int(market)
+                sell = row.get("itemSellPrice")
+                if sell is not None and key not in items:
+                    items[key] = {"name": name, "sell": int(sell), "store": bool(row.get("isExistStore"))}
 
     # 육의전 시세는 현금화 기준값이라 0·null 은 "확인 불가"로 둔다.
     out_items = {}
