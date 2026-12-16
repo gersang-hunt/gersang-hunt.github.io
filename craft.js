@@ -486,8 +486,8 @@
   }
 
   function badgeOf(st, rec, p) {
-    if (p.src === '레벨링') return { text: '레벨링', cls: 'craft-badge is-shop' };
     if (st.craft && rec) return { text: '제작', cls: 'craft-badge is-craft' };
+    if (p.src === '레벨링') return { text: '레벨링', cls: 'craft-badge is-shop' };
     if (p.src === '직접 입력') return { text: '직접 입력', cls: 'craft-badge is-custom' };
     if (p.src === '육의전' || p.src === '거타 시세') return { text: '육의전', cls: 'craft-badge is-market' };
     if (p.src === '상재가' || p.src === '거타 상재가') return { text: '상재가', cls: 'craft-badge is-shop' };
@@ -554,10 +554,10 @@
     } else {
       const derived = !!(st.craft && rec);
       const shown = derived ? unit : (st.price != null ? Number(st.price) : p.price);
-      if (isLevel) {
-        priceBox.append(el('span', '레벨링 전직', 'craft-price-value is-static'));
-      } else if (derived) {
+      if (derived) {
         priceBox.append(el('span', shown == null ? '계산 불가' : won(shown), 'craft-price-value is-static' + (shown == null ? ' is-missing' : '')));
+      } else if (isLevel) {
+        priceBox.append(el('span', '레벨링 전직', 'craft-price-value is-static'));
       } else {
         const valueBtn = el('button', shown == null ? '단가 입력' : won(shown), 'craft-price-value' + (shown == null ? ' is-missing' : ''));
         valueBtn.type = 'button';
@@ -566,7 +566,7 @@
         priceBox.append(valueBtn);
       }
       if (!(shown == null && badge.text === '단가 미확인')) priceBox.append(el('span', badge.text, badge.cls));
-      if (rec && !isLevel) {
+      if (rec) {
         const craftBtn = el('button', st.craft ? '제작 중' : '제작', 'craft-toggle');
         craftBtn.type = 'button';
         craftBtn.title = st.craft ? '하위 재료로 계산 끄기' : '하위 재료까지 풀어 단가 계산';
