@@ -2160,3 +2160,17 @@ table.drops th button:hover { background: none; color: var(--gold); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* V0.39 · 아이템 도감 획득처(드랍 몬스터) 섹션 */
+.drop-sources { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid rgba(148, 163, 184, .35); }
+.drop-head { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .6rem; }
+.drop-head h3 { margin: 0; font-size: 1rem; }
+.drop-head .usage-note { margin: 0; }
+.drop-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.drop-card { display: flex; align-items: center; gap: .5rem; padding: .45rem .5rem; border: 1px solid rgba(148, 163, 184, .32); border-radius: .6rem; background: rgba(148, 163, 184, .08); min-width: 0; }
+.drop-card img { width: 42px; height: 42px; flex: none; object-fit: contain; }
+.drop-info { display: flex; flex-direction: column; min-width: 0; gap: .1rem; }
+.drop-info strong { font-size: .84rem; line-height: 1.2; overflow-wrap: anywhere; }
+.drop-info small { font-size: .72rem; line-height: 1.25; color: var(--muted, #94a3b8); overflow-wrap: anywhere; }
+.drop-scroll { max-height: 21rem; overflow-y: auto; overscroll-behavior: contain; padding-right: .2rem; }
+@media (max-width: 520px) { .drop-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .4rem; } .drop-card img { width: 34px; height: 34px; } }

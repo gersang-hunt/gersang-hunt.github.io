@@ -232,10 +232,23 @@
   if(!data.equipment || data.knowledge?.description || data.knowledge?.reference || data.knowledge?.primary)sections.push(knowledgePanel(data));
   content.replaceChildren(...sections,list,panels);select(first);
   if(data.monsters?.length){
-   const more=element('details');more.append(element('summary','도감의 드랍 몬스터 '+data.monsters.length+'종'));
-   const list=element('ul',null,'use-grid');
-   for(const m of data.monsters){const li=element('li'),info=element('div');if(m.image)li.append(image(m.image));info.append(element('strong',m.name));if(m.location)info.append(element('small',m.location));li.append(info);list.append(li);}
-   more.append(list);content.append(more);
+   const box=element('section',null,'drop-sources');
+   const head=element('div',null,'drop-head');
+   head.append(element('h3','획득처 · 드랍 몬스터 '+data.monsters.length+'종'));
+   head.append(element('p','이 몬스터들을 잡으면 얻을 수 있어요. 위치를 눌러 던전을 확인하세요.','usage-note'));
+   const list=element('ul',null,'drop-grid');
+   for(const m of data.monsters){
+    const li=element('li',null,'drop-card');
+    if(m.image)li.append(image(m.image));
+    const info=element('div',null,'drop-info');
+    info.append(element('strong',m.name));
+    if(m.location)info.append(element('small',m.location));
+    li.append(info);
+    list.append(li);
+   }
+   const wrap=element('div',null,data.monsters.length>12?'drop-scroll':'drop-flat');
+   wrap.append(list);
+   box.append(head,wrap);content.append(box);
   }
   if(data.audit)content.append(element('p',data.audit.registered?'전체 품목 대조 대상 · 숫자는 국내 자료에서 확인한 사용처 수입니다.':'이 이름은 대조한 도감 목록에서 확인되지 않았습니다.','usage-note'));
   if(!data.live)content.append(element('p',data.rows.length?'외부 도감 조회가 되지 않아 확인해 둔 자료를 표시했어요.':'외부 도감에서 이 품목의 사용처를 확인하지 못했어요.','usage-note'));
