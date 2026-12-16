@@ -190,7 +190,8 @@
  function recipePanel(r) {
   const box=element('section',null,'set-panel');
   const head=element('div',null,'set-head');
-  head.append(element('h4','제작 정보'),element('span',r.confirmed===false?'도감 자료 기준':'거니버스 제작 정보','set-badge'));
+  const badge=({'gerniverse':'거니버스 제작 정보','gersangjjang':'거상짱 제작 정보','catalog-kr':'국내 도감 자료','catalog-overseas':'해외 도감 자료'})[r.origin]||(r.confirmed===false?'도감 자료 기준':'제작 정보');
+  head.append(element('h4','제작 정보'),element('span',badge,'set-badge'));
   box.append(head,recipeBody(r,true));
   const alts=(r.alternatives||[]).filter(alt=>alt&&Array.isArray(alt.materials)&&alt.materials.length);
   if(alts.length){
