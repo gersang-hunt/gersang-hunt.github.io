@@ -2437,13 +2437,13 @@ table.drops th button:hover { background: none; color: var(--gold); }
 .craft-ghost:hover { color: var(--gold-soft); border-color: rgba(242, 184, 102, .45); }
 .craft-meta {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: .15rem .7rem;
   margin: .8rem 0 0;
   font-size: .82rem;
 }
 .craft-meta dt { color: var(--muted-dim); }
-.craft-meta dd { margin: 0; color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.craft-meta dd { margin: 0; color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; word-break: keep-all; text-align: left; font-weight: 500; }
 @media (max-width: 640px) {
   .craft-meta { grid-template-columns: 1fr; gap: .1rem; }
   .craft-meta dt { margin-top: .25rem; }
