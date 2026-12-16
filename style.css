@@ -2443,7 +2443,11 @@ table.drops th button:hover { background: none; color: var(--gold); }
   font-size: .82rem;
 }
 .craft-meta dt { color: var(--muted-dim); }
-.craft-meta dd { margin: 0; color: var(--ink-soft); }
+.craft-meta dd { margin: 0; color: var(--ink-soft); min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+@media (max-width: 640px) {
+  .craft-meta { grid-template-columns: 1fr; gap: .1rem; }
+  .craft-meta dt { margin-top: .25rem; }
+}
 
 .craft-summary {
   display: flex;
