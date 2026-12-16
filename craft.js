@@ -263,7 +263,13 @@
         sel.append(o);
       }
       sel.value = current;
-      sel.onchange = () => { state[key] = sel.value; render(); };
+      sel.onchange = () => {
+        state[key] = sel.value;
+        state.query = '';
+        const box = $c('craftSearch');
+        if (box) box.value = '';
+        render();
+      };
       label.append(sel);
       return label;
     };
