@@ -2569,3 +2569,29 @@ table.drops th button:hover { background: none; color: var(--gold); }
   font-size: .64rem;
   font-weight: 600;
 }
+
+/* 드로어 상단 닫기 줄 (모바일 전용) */
+.nav-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .1rem .45rem .55rem;
+  border-bottom: 1px solid var(--line-soft);
+  margin-bottom: .4rem;
+}
+.nav-head span { font-size: .78rem; font-weight: 700; letter-spacing: .1em; color: var(--muted); }
+.nav-close {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .05);
+  color: var(--ink-soft);
+  font-size: .9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (max-width: 959px) { .nav-head { display: flex; } }
