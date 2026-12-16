@@ -239,7 +239,11 @@
    const list=element('ul',null,'drop-grid');
    for(const m of data.monsters){
     const li=element('li',null,'drop-card');
-    if(m.image){const pic=image(m.image);pic.referrerPolicy='no-referrer';li.append(pic);}
+    if(m.image){
+     const pic=image(m.image);pic.referrerPolicy='no-referrer';
+     pic.onerror=()=>{if(m.image2 && pic.getAttribute('src')!==m.image2){pic.onerror=null;pic.src=m.image2;}else pic.replaceWith(element('span',(m.name||'?').trim().charAt(0),'drop-ph'));};
+     li.append(pic);
+    }
     else li.append(element('span',(m.name||'?').trim().charAt(0),'drop-ph'));
     const info=element('div',null,'drop-info');
     info.append(element('strong',m.name));
