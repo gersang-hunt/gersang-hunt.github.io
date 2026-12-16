@@ -1,6 +1,6 @@
 {
-  "version": "0.39.0",
-  "generatedAt": "2026-12-16T07:30:00.000Z",
+  "version": "0.40.0",
+  "generatedAt": "2026-12-16T09:15:00.000Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
@@ -26,11 +26,11 @@
     "style.css",
     "views.js"
   ],
-  "craftRecipes": 1765,
-  "craftReverseLinks": 5552,
+  "craftRecipes": 1768,
+  "craftReverseLinks": 5555,
   "monsterDrops": {
-    "items": 1193,
-    "monsters": 660,
-    "locations": 184
+    "items": 1291,
+    "monsters": 678,
+    "locations": 202
   }
 }
