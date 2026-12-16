@@ -435,6 +435,15 @@
         priceBox.append(valueBtn);
       }
       if (!(shown == null && badge.text === '단가 미확인')) priceBox.append(el('span', badge.text, badge.cls));
+      if (rec) {
+        const craftBtn = el('button', st.craft ? '제작 중' : '제작', 'craft-toggle');
+        craftBtn.type = 'button';
+        craftBtn.title = st.craft ? '하위 재료로 계산 끄기' : '하위 재료까지 풀어 단가 계산';
+        craftBtn.setAttribute('aria-pressed', st.craft ? 'true' : 'false');
+        craftBtn.setAttribute('aria-label', name + ' 제작 방식');
+        craftBtn.onclick = () => { setMat(name, { craft: !st.craft }); render(); };
+        priceBox.append(craftBtn);
+      }
     }
     row.append(priceBox);
 

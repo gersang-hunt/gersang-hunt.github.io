@@ -2594,6 +2594,24 @@ table.drops th button:hover { background: none; color: var(--gold); }
 .craft-badge.is-custom { border-color: rgba(79, 209, 165, .45); background: rgba(79, 209, 165, .13); color: var(--mint); }
 .craft-badge.is-none { border-color: rgba(232, 90, 71, .4); background: rgba(232, 90, 71, .1); color: var(--vermilion-soft); }
 
+.craft-toggle {
+  flex: 0 0 auto;
+  padding: .16rem .45rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: 600 .68rem/1.2 var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.craft-toggle:hover { color: var(--ink); border-color: var(--line-strong); background: rgba(255, 255, 255, .05); }
+.craft-toggle[aria-pressed="true"] {
+  border-color: rgba(79, 209, 165, .5);
+  background: rgba(79, 209, 165, .14);
+  color: var(--mint);
+}
+
 /* 수량 스텝퍼 + 포함 토글 */
 .craft-mat-qty { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; }
 .craft-stepper {
