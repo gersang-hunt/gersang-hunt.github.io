@@ -2567,7 +2567,7 @@ table.drops th button:hover { background: none; color: var(--gold); }
 }
 .craft-price-value:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, .04); color: var(--ink); }
 .craft-price-value.is-missing { color: var(--vermilion-soft); }
-.craft-price-input {
+.craft-mat .craft-price-input {
   width: 7rem;
   min-width: 0;
   padding: .22rem .4rem;
@@ -2619,7 +2619,7 @@ table.drops th button:hover { background: none; color: var(--gold); }
 }
 .craft-step:hover { background: rgba(255, 255, 255, .07); color: var(--ink); }
 .craft-reset { color: var(--muted-dim); font-size: .74rem; }
-.craft-qty-input {
+.craft-mat .craft-qty-input {
   width: 2.9rem;
   min-width: 0;
   padding: .1rem 0;
@@ -2630,8 +2630,8 @@ table.drops th button:hover { background: none; color: var(--gold); }
   text-align: center;
   -moz-appearance: textfield;
 }
-.craft-qty-input::-webkit-outer-spin-button,
-.craft-qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.craft-mat .craft-qty-input::-webkit-outer-spin-button,
+.craft-mat .craft-qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .craft-pill {
   flex: 0 0 auto;
   padding: .22rem .55rem;
@@ -2671,6 +2671,10 @@ table.drops th button:hover { background: none; color: var(--gold); }
   .craft-mat-sum strong { font-size: 1rem; }
   .craft-total strong { font-size: 1.3rem; }
   .craft-icon, .craft-icon.lg { width: 1.85rem; height: 1.85rem; border-radius: 8px; }
+  .craft-mat .craft-qty-input { width: 2.4rem; }
+  .craft-mat-qty { gap: .3rem; }
+  .craft-pill { padding: .2rem .45rem; }
+  .craft-step { min-width: 1.35rem; padding: .16rem .22rem; }
 }
 
 .craft-flat { margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--line-strong); }
