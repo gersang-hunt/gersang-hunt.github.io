@@ -2484,6 +2484,8 @@ table.drops th button:hover { background: none; color: var(--gold); }
 .craft-mats-tools { display: flex; gap: .4rem; }
 .craft-note { margin: .55rem 0 0; color: var(--muted); font-size: .78rem; }
 .craft-scroll { margin-top: .6rem; overflow-x: auto; }
+#craftBody > * { min-width: 0; }
+.craft-card, .craft-mats { min-width: 0; }
 .craft-table { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: .84rem; }
 .craft-table th {
   padding: .45rem .5rem;
