@@ -239,7 +239,8 @@
    const list=element('ul',null,'drop-grid');
    for(const m of data.monsters){
     const li=element('li',null,'drop-card');
-    if(m.image){const pic=image(m.image);pic.referrerPolicy='no-referrer';pic.crossOrigin=null;li.append(pic);}
+    if(m.image){const pic=image(m.image);pic.referrerPolicy='no-referrer';li.append(pic);}
+    else li.append(element('span',(m.name||'?').trim().charAt(0),'drop-ph'));
     const info=element('div',null,'drop-info');
     info.append(element('strong',m.name));
     if(m.location)info.append(element('small',m.location));

@@ -2174,3 +2174,5 @@ table.drops th button:hover { background: none; color: var(--gold); }
 .drop-info small { font-size: .72rem; line-height: 1.25; color: var(--muted, #94a3b8); overflow-wrap: anywhere; }
 .drop-scroll { max-height: 21rem; overflow-y: auto; overscroll-behavior: contain; padding-right: .2rem; }
 @media (max-width: 520px) { .drop-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .4rem; } .drop-card img { width: 34px; height: 34px; } }
+.drop-ph { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: .5rem; background: linear-gradient(140deg, rgba(239, 68, 68, .22), rgba(30, 41, 59, .35)); color: #f8d7a3; font-weight: 700; font-size: 1rem; }
+@media (max-width: 520px) { .drop-ph { width: 34px; height: 34px; font-size: .9rem; } }
