@@ -171,18 +171,34 @@
   }
   return box;
  }
- function recipePanel(r) {
-  const box=element('section',null,'set-panel');
-  const head=element('div',null,'set-head');
-  head.append(element('h4','제작 정보'),element('span','통합제작','set-badge'));box.append(head);
+ const craftMethods={npc:'NPC 제작',facility:'생산시설',artisan:'장인 제작',mixture:'조합',mix:'조합'};
+ function recipeBody(r,first) {
+  const box=element('div',null,first?null:'recipe-alt');
   const meta=[r.npc,r.place].filter(Boolean).join(' · ');
   if(meta)box.append(element('p',meta,'usage-note'));
+  const method=[craftMethods[r.method]||null,r.probability?'확률 제작':null].filter(Boolean).join(' · ');
+  if(method)box.append(element('p','제작 방식 '+method,'usage-note'));
   if(r.cost!=null)box.append(element('p','제작 비용 '+currency.format(r.cost)+'냥','usage-note'));
   if(r.outputQty>1)box.append(element('p','1회 제작 시 '+r.outputQty+'개','usage-note'));
   const chips=element('div',null,'item-chip-grid');
   for(const m of r.materials||[])chips.append(itemChip(m.name,'×'+m.qty));
   box.append(chips);
+  if(r.note)box.append(element('p',r.note,'usage-note'));
   if(r.source)box.append(link('출처',r.source));
+  return box;
+ }
+ function recipePanel(r) {
+  const box=element('section',null,'set-panel');
+  const head=element('div',null,'set-head');
+  head.append(element('h4','제작 정보'),element('span',r.confirmed===false?'도감 자료 기준':'거니버스 제작 정보','set-badge'));
+  box.append(head,recipeBody(r,true));
+  const alts=(r.alternatives||[]).filter(alt=>alt&&Array.isArray(alt.materials)&&alt.materials.length);
+  if(alts.length){
+   const more=element('details');
+   more.append(element('summary','다른 제작 방법 '+alts.length+'가지 더 보기'));
+   for(const alt of alts)more.append(recipeBody(alt,false));
+   box.append(more);
+  }
   return box;
  }
  function paint(data) {
@@ -257,7 +273,7 @@
   content.replaceChildren(element('p','사용처를 불러오는 중…','usage-note'));
   if(!dialog.open)dialog.showModal();dialog.querySelector('.usage-scroll').scrollTop=0;
   try{
-   const response=await fetch('/api/item-usage?v=360&name='+encodeURIComponent(row.name));
+   const response=await fetch('/api/item-usage?v=362&name='+encodeURIComponent(row.name));
    if(!response.ok)throw Error();
    const data=await response.json();
    if(dialog.open&&token===ticket){
