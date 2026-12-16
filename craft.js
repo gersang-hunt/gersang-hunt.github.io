@@ -483,7 +483,8 @@
     addMeta('제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
     if (entry.origin === 'geota') addMeta('자료', '거타 용병 계산기');
     const catInfo = state.data.categories.find(c => c.id === state.cat);
-    if (catInfo?.src && entry.origin !== 'geota') addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));
+    if (entry.tier) addMeta('자료', '거타 용병 도감 · 거상짱 용병·스킬 자료 · ' + String(state.data.builtAt || '').slice(0, 10));
+    else if (catInfo?.src && entry.origin !== 'geota') addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));
     if (entry.cond) addMeta('조건', entry.cond);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));
     if (meta.childElementCount) card.append(meta);
@@ -493,7 +494,7 @@
 
   function badgeOf(st, rec, p) {
     if (st.craft && rec) return { text: '제작', cls: 'craft-badge is-craft' };
-    if (p.src === '레벨링') return { text: '레벨링', cls: 'craft-badge is-shop' };
+    if (p.src === '레벨링') return { text: '레벨링 전직', cls: 'craft-badge is-shop' };
     if (p.src === '직접 입력') return { text: '직접 입력', cls: 'craft-badge is-custom' };
     if (p.src === '육의전' || p.src === '거타 시세') return { text: '육의전', cls: 'craft-badge is-market' };
     if (p.src === '상재가' || p.src === '거타 상재가') return { text: '상재가', cls: 'craft-badge is-shop' };
@@ -563,7 +564,7 @@
       if (derived) {
         priceBox.append(el('span', shown == null ? '계산 불가' : won(shown), 'craft-price-value is-static' + (shown == null ? ' is-missing' : '')));
       } else if (isLevel) {
-        priceBox.append(el('span', '레벨링 전직', 'craft-price-value is-static'));
+        priceBox.append(el('span', '0냥', 'craft-price-value is-static'));
       } else {
         const valueBtn = el('button', shown == null ? '단가 입력' : won(shown), 'craft-price-value' + (shown == null ? ' is-missing' : ''));
         valueBtn.type = 'button';
