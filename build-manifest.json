@@ -1,12 +1,14 @@
 {
-  "version": "0.45.0",
-  "generatedAt": "2026-12-16T08:30:00.000Z",
+  "version": "0.46.0",
+  "generatedAt": "2026-12-16T13:50:00.000Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
     "api-loader.js",
     "app.js",
     "browser-price",
+    "craft.js",
+    "crafting-data.json",
     "data.js",
     "drop-sources.js",
     "gersang-item-usage-audit.csv",
@@ -32,5 +34,19 @@
     "items": 1648,
     "monsters": 799,
     "locations": 315
+  },
+  "craft": {
+    "categories": {
+      "mercenary": 28,
+      "item": 0,
+      "enhancement": 1,
+      "formation": 11,
+      "spirit": 5,
+      "riding": 14,
+      "constellation": 0
+    },
+    "items": 1768,
+    "constellationLevels": 11,
+    "source": "gerniverse.app 도감·제작 계산기"
   }
 }

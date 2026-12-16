@@ -338,5 +338,6 @@
   if(previous)openItem(previous.row,previous.fromCatalog,true,previous.kind);
  };
  $('usageClose').onclick=()=>dialog.close();
+ window.openItemUsage=name=>openItem({name:String(name)},true,true);
  dialog.addEventListener('close',()=>{ticket++;});
 })();

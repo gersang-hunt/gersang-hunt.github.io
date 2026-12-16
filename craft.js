@@ -1,0 +1,584 @@
+'use strict';
+/* ==========================================================================
+   통합 제작 계산기 (V0.46)
+   - 재료 단가는 이 사이트의 기존 시세 경로(거타 직접 조회 → prices-latest.json →
+     상재가 → 사용자 입력)를 그대로 사용한다.
+   - 원본 레시피는 crafting-data.json(거니버스 도감/제작 계산기에서 수집)에서 지연 로딩.
+   ========================================================================== */
+(() => {
+  const CRAFT_FILE = 'crafting-data.json';
+  const LS_KEY = 'jujak-craft-v1';
+  const section = document.getElementById('craft');
+  if (!section) return;
+
+  const $c = id => document.getElementById(id);
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const num = n => n == null || !Number.isFinite(Number(n)) ? null : Number(n);
+  const won = n => n == null ? '미확인' : new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(Math.round(n)) + '냥';
+
+  function big(n) {
+    if (n == null || !Number.isFinite(n)) return '—';
+    const abs = Math.abs(n);
+    if (abs >= 1e8) return (n / 1e8).toFixed(abs >= 1e10 ? 0 : 1).replace(/\.0$/, '') + '억';
+    if (abs >= 1e4) return (n / 1e4).toFixed(abs >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '만';
+    return Math.round(n).toLocaleString('ko-KR');
+  }
+
+  let store = { cat: 'mercenary', targets: {}, items: {}, opt: {} };
+  try { store = Object.assign(store, JSON.parse(localStorage.getItem(LS_KEY) || '{}')); } catch { }
+  const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch { } };
+
+  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '' };
+
+  /* ---------- 시세: 기존 사이트 경로 공유 ---------- */
+  function priceInfo(name) {
+    const custom = store.items[name]?.price;
+    if (custom != null && custom !== '' && Number.isFinite(Number(custom))) {
+      const base = snapshotLookup(name);
+      return { price: Number(custom), src: '입력', market: base.market, shop: base.shop };
+    }
+    const base = snapshotLookup(name);
+    if (base.market != null && base.market > 0) {
+      return { price: base.market, src: base.snap ? '거타 시세' : '육의전', market: base.market, shop: base.shop };
+    }
+    if (base.shop != null && base.shop > 0) {
+      return { price: base.shop, src: base.snap ? '거타 상재가' : '상재가', market: base.market, shop: base.shop };
+    }
+    return { price: null, src: null, market: base.market, shop: base.shop };
+  }
+
+  function snapshotLookup(name) {
+    const key = typeof canon === 'function' ? canon(name) : name;
+    let id = null;
+    try { id = typeof ids !== 'undefined' ? ids.get(key) : null; } catch { }
+    let shop = null, market = null, snap = null;
+    if (id != null && typeof DATA !== 'undefined' && DATA.items[id]) {
+      const item = DATA.items[id];
+      shop = num(item[1]);
+      market = num(item[2]);
+    }
+    try { snap = snapshotPrices?.get(key) ?? null; } catch { }
+    if (snap) {
+      if (shop == null) shop = snap[1] ? Math.floor(snap[0] * 1.3) : snap[0];
+      if (market == null) market = num(snap[2]);
+    }
+    return { shop, market, snap: !!snap, id };
+  }
+
+  /* ---------- 레시피 색인 ---------- */
+  function buildIndex(data) {
+    state.recipes.clear();
+    for (const [name, rec] of Object.entries(data.items || {})) {
+      if (!rec?.mats?.length) continue;
+      state.recipes.set(name, {
+        name, fee: rec.fee ?? null, mats: rec.mats, out: 1,
+        npc: rec.npc, place: rec.place, kind: 'item', origin: rec.origin, confirmed: rec.confirmed
+      });
+    }
+    for (const cat of data.categories || []) {
+      for (const entry of cat.entries || []) {
+        if (!entry.mats?.length) continue;
+        if (state.recipes.has(entry.name)) continue;
+        state.recipes.set(entry.name, {
+          name: entry.name, fee: entry.fee ?? null, mats: entry.mats, out: 1,
+          npc: entry.npc, place: entry.place, kind: cat.id, cond: entry.cond,
+          qtyKnown: entry.qtyKnown !== false, note: entry.note
+        });
+      }
+    }
+  }
+
+  const recipeOf = name => state.recipes.get(name) || null;
+
+  /* ---------- 재료 상태 ---------- */
+  const matKey = name => name;
+  function matState(name, baseQty) {
+    const rec = store.items[matKey(name)] || {};
+    return {
+      q: rec.q != null ? rec.q : baseQty,
+      off: !!rec.off,
+      craft: !!rec.craft,
+      price: rec.price
+    };
+  }
+  function setMat(name, patch) {
+    const cur = store.items[matKey(name)] || {};
+    store.items[matKey(name)] = { ...cur, ...patch };
+    save();
+  }
+
+  /* ---------- 재료비 계산 ---------- */
+  function resolveUnit(name, seen = new Set(), depth = 0) {
+    const st = matState(name, 0);
+    if (st.craft && recipeOf(name) && !seen.has(name) && depth < 12) {
+      const rec = recipeOf(name);
+      const sub = new Set(seen); sub.add(name);
+      let total = num(rec.fee) || 0, ok = rec.mats.length > 0;
+      for (const [mn, mq] of rec.mats) {
+        const r = resolveUnit(mn, sub, depth + 1);
+        if (r.unit == null) { ok = false; continue; }
+        total += r.unit * (Number(mq) || 1);
+      }
+      if (ok) return { unit: total / (rec.out || 1), viaCraft: true, rec };
+    }
+    const p = st.price != null && st.price !== '' ? { price: Number(st.price), src: '입력' } : priceInfo(name);
+    return { unit: p.price ?? null, viaCraft: false, src: p.src, price: p.price };
+  }
+
+  function flatten(name, qty, seen = new Set(), out = new Map(), depth = 0) {
+    const st = matState(name, qty);
+    if (st.off) return out;
+    const rec = recipeOf(name);
+    if (st.craft && rec && !seen.has(name) && depth < 12) {
+      const sub = new Set(seen); sub.add(name);
+      for (const [mn, mq] of rec.mats) flatten(mn, (Number(mq) || 1) * qty, sub, out, depth + 1);
+      return out;
+    }
+    const key = name;
+    const prev = out.get(key);
+    const p = st.price != null && st.price !== '' ? { price: Number(st.price) } : priceInfo(name);
+    if (prev) { prev.qty += qty; prev.cost = prev.unit == null ? null : prev.unit * prev.qty; }
+    else out.set(key, { name, qty, unit: p.price ?? null, cost: p.price == null ? null : p.price * qty });
+    return out;
+  }
+
+  /* ---------- 화면 ---------- */
+  function ensureData() {
+    if (state.loading) return state.loading;
+    state.loading = fetch(CRAFT_FILE, { cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error('제작 자료를 불러오지 못했어요 (' + r.status + ')'); return r.json(); })
+      .then(data => {
+        state.data = data;
+        buildIndex(data);
+        if (!state.name) {
+          const saved = store.targets[state.cat];
+          const first = listOf(state.cat)[0]?.name;
+          state.name = saved || first || null;
+        }
+        render();
+        return data;
+      })
+      .catch(err => {
+        state.loading = null;
+        const box = $c('craftBody');
+        if (box) box.replaceChildren(el('p', err.message, 'craft-empty'));
+        throw err;
+      });
+    return state.loading;
+  }
+
+  function listOf(cat) {
+    if (!state.data) return [];
+    if (cat === 'item') {
+      return Object.keys(state.data.items || {}).sort((a, b) => koreanNames ? koreanNames.compare(a, b) : a.localeCompare(b)).map(name => ({ name, kind: 'item', ...state.data.items[name] }));
+    }
+    const found = state.data.categories.find(c => c.id === cat);
+    return (found?.entries || []).slice().sort((a, b) => koreanNames ? koreanNames.compare(a.name, b.name) : a.localeCompare(b.name));
+  }
+
+  function entryOf(cat, name) {
+    return listOf(cat).find(e => e.name === name) || null;
+  }
+
+  function renderTabs() {
+    const box = $c('craftTabs');
+    if (!box || !state.data) return;
+    box.replaceChildren(...state.data.categories.map(cat => {
+      const b = el('button', cat.label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      const on = cat.id === state.cat;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.onclick = () => {
+        state.cat = cat.id;
+        state.name = store.targets[cat.id] || listOf(cat.id)[0]?.name || null;
+        save(); render();
+      };
+      return b;
+    }));
+  }
+
+  function renderPicker() {
+    const results = $c('craftResults');
+    const label = $c('craftPicked');
+    if (!results) return;
+    const list = listOf(state.cat);
+    const q = state.query.trim().toLowerCase();
+    const info = $c('craftCount');
+    if (label) label.textContent = state.name || '목록에서 고르기';
+    if (!q) {
+      const filtered = list.slice(0, 60);
+      results.replaceChildren(...(filtered.length ? filtered.map(entry => entryButton(entry.name)) : [el('p', '목록이 비어 있어요.', 'craft-empty')]));
+      if (info) info.textContent = `${list.length}종`;
+      return;
+    }
+    // 현재 분류 → 다른 분류 순으로 찾는다(이름만 입력해도 찾히게).
+    const local = list.filter(e => e.name.toLowerCase().includes(q)).slice(0, 40);
+    let hits = local.map(entry => ({ name: entry.name, cat: state.cat, same: true }));
+    if (hits.length < 12) {
+      for (const cat of state.data.categories) {
+        if (cat.id === state.cat) continue;
+        const found = listOf(cat.id).filter(e => e.name.toLowerCase().includes(q)).slice(0, 8);
+        for (const f of found) hits.push({ name: f.name, cat: cat.id, same: false });
+      }
+    }
+    hits = hits.slice(0, 40);
+    if (!hits.length) {
+      results.replaceChildren(el('p', '일치하는 이름이 없어요.', 'craft-empty'));
+      if (info) info.textContent = `0 / ${list.length}종`;
+      return;
+    }
+    results.replaceChildren(...hits.map(hit => {
+      const b = entryButton(hit.name, hit.cat);
+      if (hit.name === state.name && hit.cat === state.cat) b.setAttribute('aria-current', 'true');
+      return b;
+    }));
+    if (info) info.textContent = `${hits.length}건`;
+  }
+
+  function entryButton(name, cat = state.cat) {
+    const row = el('button');
+    row.type = 'button';
+    row.append(el('span', name));
+    if (cat !== state.cat) {
+      const label = state.data.categories.find(c => c.id === cat)?.label || '';
+      row.append(el('small', label, 'craft-cat-tag'));
+    }
+    if (name === state.name && cat === state.cat) row.setAttribute('aria-current', 'true');
+    row.onclick = () => pick(name, cat);
+    return row;
+  }
+
+  function pick(name, cat = state.cat) {
+    if (cat !== state.cat) { state.cat = cat; }
+    state.name = name;
+    store.targets[state.cat] = name;
+    save();
+    render();
+  }
+
+  function fmtMats(mats) {
+    return mats.map(([n, q]) => `${n} ×${q}`).join(' · ');
+  }
+
+  function renderItemCard(entry) {
+    const card = el('div', null, 'craft-card');
+    const head = el('div', null, 'craft-card-head');
+    const titleWrap = el('div', null, 'craft-card-title');
+    const h3 = el('h3', entry.name);
+    titleWrap.append(h3);
+    const chips = el('div', null, 'craft-chips');
+    const catLabel = state.data.categories.find(c => c.id === state.cat)?.label || '';
+    chips.append(el('span', catLabel, 'craft-chip'));
+    if (entry.tier) chips.append(el('span', entry.tier, 'craft-chip'));
+    if (entry.cond) chips.append(el('span', entry.cond, 'craft-chip soft'));
+    if (entry.confirmed === false) chips.append(el('span', '도감 자료(미확인)', 'craft-chip warn'));
+    titleWrap.append(chips);
+
+    const tools = el('div', null, 'craft-card-tools');
+    const codex = el('button', '도감', 'craft-ghost');
+    codex.type = 'button';
+    codex.onclick = () => {
+      if (typeof window.openItemUsage === 'function') window.openItemUsage(entry.name);
+      else window.open('https://gerniverse.app/item/' + encodeURIComponent(entry.name), '_blank', 'noopener');
+    };
+    tools.append(codex);
+    head.append(titleWrap, tools);
+    card.append(head);
+
+    const meta = el('dl', null, 'craft-meta');
+    const addMeta = (k, v) => { if (!v) return; meta.append(el('dt', k), el('dd', v)); };
+    addMeta('제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
+    if (entry.cond) addMeta('조건', entry.cond);
+    if (entry.fee != null) addMeta('수수료', won(entry.fee));
+    if (meta.childElementCount) card.append(meta);
+    return card;
+  }
+
+  function renderMats(entry) {
+    const wrap = el('div', null, 'craft-mats');
+    const head = el('div', null, 'craft-mats-head');
+    const h4 = el('h4', '필요 재료');
+    const count = el('span', (entry.mats || []).length + '종', 'craft-count');
+    h4.append(count);
+    const right = el('div', null, 'craft-mats-tools');
+    const flatBtn = el('button', state.open === 'flat' ? '하위재료 접기' : '하위재료 모아보기', 'craft-ghost');
+    flatBtn.type = 'button';
+    flatBtn.onclick = () => { state.open = state.open === 'flat' ? '' : 'flat'; render(); };
+    right.append(flatBtn);
+    head.append(h4, right);
+    wrap.append(head);
+
+    const known = entry.qtyKnown !== false;
+    if (!known) wrap.append(el('p', entry.note || '재료 수량은 직접 입력이에요.', 'craft-note'));
+
+    const table = el('table', null, 'craft-table');
+    const thead = el('thead');
+    const hr = el('tr');
+    for (const [t, c] of [['재료', 'name'], ['단가·방식', 'price'], ['수량', 'qty'], ['합계', 'sum']]) {
+      const th = el('th', t);
+      if (c === 'sum') th.className = 'num';
+      hr.append(th);
+    }
+    thead.append(hr);
+    const tbody = el('tbody');
+    let total = 0, missing = 0;
+
+    for (const [name, baseQty] of entry.mats || []) {
+      const st = matState(name, Number(baseQty) || 1);
+      const rec = recipeOf(name);
+      const p = st.price != null && st.price !== '' ? { price: Number(st.price), src: '입력' } : priceInfo(name);
+      const unitInfo = st.craft && rec ? resolveUnit(name) : { unit: p.price };
+      const unit = unitInfo.unit;
+      const line = el('tr');
+      if (st.off) line.className = 'off';
+
+      const nameCell = el('td', null, 'name');
+      const nameBtn = el('button', name, 'craft-link');
+      nameBtn.type = 'button';
+      nameBtn.onclick = () => {
+        if (typeof window.openItemUsage === 'function') window.openItemUsage(name);
+        else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
+      };
+      nameCell.append(nameBtn);
+      if (rec) {
+        const sub = el('small', FEE(rec, st.craft), 'craft-sub');
+        nameCell.append(sub);
+      }
+      line.append(nameCell);
+
+      const priceCell = el('td', null, 'price');
+      const priceWrap = el('div', null, 'craft-price');
+      const input = el('input');
+      input.type = 'number';
+      input.min = '0';
+      input.step = 'any';
+      input.value = st.price != null ? st.price : (p.price != null ? p.price : '');
+      input.setAttribute('aria-label', name + ' 단가');
+      input.onchange = () => { setMat(name, { price: input.value === '' ? null : Number(input.value) }); render(); };
+      priceWrap.append(input);
+      priceWrap.append(el('span', st.craft && rec ? '제작' : (p.src || '단가 미확인'), 'craft-src'));
+      if (rec) {
+        const toggle = el('button', st.craft ? '제작 중' : '제작', 'craft-toggle');
+        toggle.type = 'button';
+        toggle.setAttribute('aria-pressed', st.craft ? 'true' : 'false');
+        toggle.onclick = () => { setMat(name, { craft: !st.craft }); render(); };
+        priceWrap.append(toggle);
+      }
+      priceCell.append(priceWrap);
+      line.append(priceCell);
+
+      const qtyCell = el('td', null, 'qty');
+      const qtyWrap = el('div', null, 'craft-qty');
+      const minus = el('button', '−', 'craft-step'); minus.type = 'button';
+      minus.onclick = () => { setMat(name, { q: Math.max(0, (Number(st.q) || 0) - 1) }); render(); };
+      const qin = el('input'); qin.type = 'number'; qin.min = '0'; qin.step = '1'; qin.value = st.q;
+      qin.setAttribute('aria-label', name + ' 수량');
+      qin.onchange = () => { setMat(name, { q: Math.max(0, Number(qin.value) || 0) }); render(); };
+      const plus = el('button', '+', 'craft-step'); plus.type = 'button';
+      plus.onclick = () => { setMat(name, { q: (Number(st.q) || 0) + 1 }); render(); };
+      const reset = el('button', '최대', 'craft-reset'); reset.type = 'button';
+      reset.title = '기본 수량으로 되돌리기';
+      reset.onclick = () => { setMat(name, { q: Number(baseQty) || 1 }); render(); };
+      const offBtn = el('button', st.off ? '미포함' : '포함', 'craft-off');
+      offBtn.type = 'button';
+      offBtn.setAttribute('aria-pressed', st.off ? 'true' : 'false');
+      offBtn.onclick = () => { setMat(name, { off: !st.off }); render(); };
+      qtyWrap.append(minus, qin, plus, reset, offBtn);
+      qtyCell.append(qtyWrap);
+      line.append(qtyCell);
+
+      const sumCell = el('td', null, 'num sum');
+      if (st.off) sumCell.append(el('span', '제외', 'craft-src'));
+      else if (unit == null) { sumCell.append(el('span', '단가 미확인', 'craft-src warn')); missing++; }
+      else {
+        const cost = unit * (Number(st.q) || 0);
+        total += cost;
+        sumCell.append(el('strong', big(cost)), el('small', won(cost), 'craft-sub'));
+      }
+      line.append(sumCell);
+      tbody.append(line);
+    }
+    table.append(thead, tbody);
+    const scroll = el('div', null, 'craft-scroll');
+    scroll.append(table);
+    wrap.append(scroll);
+
+    if (state.open === 'flat') {
+      const flat = new Map();
+      for (const [name, baseQty] of entry.mats || []) {
+        const st = matState(name, Number(baseQty) || 1);
+        flatten(name, Number(st.q) || 0, new Set([entry.name]), flat);
+      }
+      const rows = [...flat.values()].filter(r => r.qty > 0).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
+      const box = el('div', null, 'craft-flat');
+      box.append(el('h4', '기본 재료 합계'));
+      const t2 = el('table', null, 'craft-table');
+      const th2 = el('thead'); const r2 = el('tr');
+      for (const t of ['기본 재료', '총 필요', '단가', '합계']) r2.append(el('th', t));
+      th2.append(r2);
+      const tb2 = el('tbody');
+      let sum = 0;
+      for (const r of rows) {
+        const tr = el('tr');
+        const c1 = el('td', null, 'name');
+        const b = el('button', r.name, 'craft-link'); b.type = 'button';
+        b.onclick = () => { if (typeof window.openItemUsage === 'function') window.openItemUsage(r.name); };
+        c1.append(b);
+        tr.append(c1, el('td', null, 'qty'), el('td'),
+          el('td', null, 'num sum'));
+        tr.children[1].textContent = r.qty + '개';
+        tr.children[2].textContent = r.unit == null ? '미확인' : won(r.unit);
+        tr.children[3].append(el('strong', r.cost == null ? '—' : big(r.cost)));
+        if (r.cost != null) sum += r.cost;
+        tb2.append(tr);
+      }
+      t2.append(th2, tb2);
+      const sc = el('div', null, 'craft-scroll'); sc.append(t2);
+      box.append(sc, el('p', '기본 재료 합계 ' + big(sum) + ' · ' + won(sum), 'craft-note'));
+      wrap.append(box);
+    }
+    return { node: wrap, total, missing };
+  }
+
+  function FEE(rec, crafting) {
+    if (!rec) return '';
+    const fee = num(rec.fee);
+    const parts = [`재료 ${rec.mats.length}종`];
+    if (fee != null) parts.push('수수료 ' + big(fee));
+    else parts.push('수수료 미확인');
+    if (crafting) parts.push('제작 단가 적용');
+    return parts.join(' · ');
+  }
+
+  function renderSummary(entry, total, missing) {
+    const fee = num(entry.fee);
+    const box = el('div', null, 'craft-summary');
+    const rows = el('dl');
+    rows.append(el('dt', '재료비'), el('dd', big(total) + (missing ? ` · ${missing}종 단가 미확인` : '')));
+    rows.append(el('dt', '수수료'), el('dd', fee == null ? '—' : big(fee)));
+    const grand = total + (fee || 0);
+    rows.append(el('dt', '총 제작 비용'), el('dd', big(grand)));
+    box.append(rows);
+    const exact = el('p', won(grand), 'craft-exact');
+    box.append(exact);
+    return box;
+  }
+
+  function renderConstellation() {
+    const data = state.data.constellation;
+    const wrap = el('div', null, 'craft-card');
+    const head = el('div', null, 'craft-card-head');
+    const title = el('div', null, 'craft-card-title');
+    title.append(el('h3', '별자리 강화'));
+    const chips = el('div', null, 'craft-chips');
+    chips.append(el('span', '별자리', 'craft-chip'), el('span', data.npc + ' · ' + data.place, 'craft-chip soft'));
+    title.append(chips);
+    head.append(title);
+    wrap.append(head);
+
+    const opts = store.opt || (store.opt = {});
+    if (opts.level == null) opts.level = 10;
+    if (opts.corePrice == null) opts.corePrice = 1000000;
+    if (opts.ptPrice == null) opts.ptPrice = 1000000;
+
+    const form = el('div', null, 'craft-fields');
+    const lvLabel = el('label', '목표 강화 단계');
+    const lvSel = el('select');
+    for (const l of data.levels) {
+      const o = el('option', '+' + l.lv);
+      o.value = String(l.lv);
+      lvSel.append(o);
+    }
+    lvSel.value = String(opts.level);
+    lvSel.onchange = () => { opts.level = Number(lvSel.value); save(); render(); };
+    lvLabel.append(lvSel);
+
+    const mkPrice = (label, key) => {
+      const lab = el('label', label);
+      const input = el('input'); input.type = 'number'; input.min = '0'; input.step = 'any'; input.value = opts[key];
+      input.onchange = () => { opts[key] = Number(input.value) || 0; save(); render(); };
+      lab.append(input);
+      return lab;
+    };
+    form.append(lvLabel, mkPrice('별자리 포인트 1개 단가(냥)', 'ptPrice'), mkPrice('별의근원 1개 단가(냥)', 'corePrice'));
+    wrap.append(form);
+
+    let pt = 0, core = 0, stigma = 0;
+    for (const l of data.levels) { if (l.lv > opts.level) break; pt += l.pt; core += l.core; stigma += l.stigma; }
+    const table = el('table', null, 'craft-table');
+    const tbody = el('tbody');
+    const row = (k, v) => { const tr = el('tr'); tr.append(el('td', null, 'name'), el('td', null, 'num sum')); tr.children[0].textContent = k; tr.children[1].append(el('strong', v)); return tr; };
+    tbody.append(row('필요 별자리 포인트', pt.toLocaleString('ko-KR') + '개'),
+      row('필요 별의근원', core.toLocaleString('ko-KR') + '개'),
+      row('성흔', stigma.toLocaleString('ko-KR') + '개'),
+      row('포인트 비용', big(pt * opts.ptPrice) + ' · ' + won(pt * opts.ptPrice)),
+      row('별의근원 비용', big(core * opts.corePrice) + ' · ' + won(core * opts.corePrice)));
+    table.append(tbody);
+    const sc = el('div', null, 'craft-scroll'); sc.append(table);
+    wrap.append(sc);
+
+    const total = pt * opts.ptPrice + core * opts.corePrice;
+    const sum = el('div', null, 'craft-summary');
+    const dl = el('dl');
+    dl.append(el('dt', '총 강화 비용'), el('dd', big(total)));
+    sum.append(dl, el('p', won(total), 'craft-exact'));
+    wrap.append(sum, el('p', data.note, 'craft-note'));
+    return wrap;
+  }
+
+  function render() {
+    if (!state.data) return;
+    renderTabs();
+    renderPicker();
+    const body = $c('craftBody');
+    if (!body) return;
+    if (state.cat === 'constellation') { body.replaceChildren(renderConstellation()); return; }
+    const entry = entryOf(state.cat, state.name) || listOf(state.cat)[0];
+    if (!entry) { body.replaceChildren(el('p', '이 분류에는 아직 자료가 없어요.', 'craft-empty')); return; }
+    state.name = entry.name;
+    const head = renderItemCard(entry);
+    const mats = entry.mats?.length ? renderMats(entry) : null;
+    const frag = document.createDocumentFragment();
+    frag.append(head);
+    if (mats) { frag.append(renderSummary(entry, mats.total, mats.missing), mats.node); }
+    else frag.append(el('p', '이 항목은 재료 없이 수수료·조건으로만 만들어져요.', 'craft-note'));
+    body.replaceChildren(frag);
+  }
+
+  /* ---------- 바인딩 ---------- */
+  const search = $c('craftSearch');
+  if (search) {
+    search.addEventListener('input', () => {
+      state.query = search.value;
+      if (!state.data) { ensureData().catch(() => { }); return; }
+      renderPicker();
+    });
+    search.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      const list = listOf(state.cat);
+      const q = state.query.trim().toLowerCase();
+      const hit = (q ? list.filter(e => e.name.toLowerCase().includes(q)) : list)[0];
+      if (hit) { pick(hit.name); search.value = ''; state.query = ''; }
+      else if (q) {
+        for (const cat of state.data?.categories || []) {
+          if (cat.id === state.cat) continue;
+          const found = listOf(cat.id).find(e => e.name.toLowerCase().includes(q));
+          if (found) { pick(found.name, cat.id); search.value = ''; state.query = ''; break; }
+        }
+      }
+    });
+  }
+
+  document.addEventListener('gersang:view', ev => {
+    if (ev.detail === 'craft') ensureData().catch(() => { });
+  });
+  if (location.hash === '#craft') ensureData().catch(() => { });
+  window.addEventListener('hashchange', () => { if (location.hash === '#craft') ensureData().catch(() => { }); });
+})();

@@ -7,9 +7,10 @@ const huntViews = {
  ranks: ['사냥터 순위','속성과 사냥 조건을 맞추고, 고가템을 못 먹었을 때의 매출도 비교하세요.','ranks'],
  sim: ['모의 사냥','현재 편성과 드랍 확률로 한 판 또는 한 세션의 결과를 뽑아보세요.','sim'],
  verify: ['실측 사냥 기록','실제 사냥 시간과 획득량을 입력해서 예상 매출과 비교하세요.','verify'],
+ craft: ['통합 제작 계산기','용병·아이템·장비 강화·진법/진형·정령·탈것·별자리의 제작 재료와 수수료를 주작 시세로 계산하세요.','craft'],
  settings: ['설정과 업데이트','판매 설정 내보내기와 초기화, 계산 근거와 버전별 변경 사항을 확인하세요.','settings','releases']
 };
-const resetTitles={hunt:'예상수익',codex:'도감 검색',drops:'드랍 품목','item-ranking':'드랍템 사냥터 찾기',ranks:'사냥터 순위',sim:'모의 사냥',verify:'실측 입력'};
+const resetTitles={hunt:'예상수익',codex:'도감 검색',drops:'드랍 품목','item-ranking':'드랍템 사냥터 찾기',ranks:'사냥터 순위',sim:'모의 사냥',verify:'실측 입력',craft:'제작 계산'};
 let activeHuntView='hunt';
 function openHuntView(id, writeHistory=true, reveal=false){
  const key = Object.keys(huntViews).find(k=>k===id || huntViews[k].slice(2).includes(id)) || 'hunt';
@@ -18,7 +19,7 @@ function openHuntView(id, writeHistory=true, reveal=false){
  for(const view of ['drops','sim'])$(view+'GroundSearch').hidden=key!==view;
  document.querySelectorAll('main details[open]').forEach(panel=>{panel.open=false;});
  const reset=$('resetView');
- reset.hidden=key==='settings';
+ reset.hidden=key==='settings'||key==='craft';
  reset.textContent=(resetTitles[key]||'설정')+' 초기화';
  $('resetStatus').textContent='';
  const pair=document.querySelector('.hunt-pair');
@@ -33,8 +34,8 @@ function openHuntView(id, writeHistory=true, reveal=false){
  const shared=document.getElementById('sharedSetup');
  if(key==='hunt')pair.prepend(setup);
  else if(key!=='settings' && key!=='codex')shared.append(setup);
- shared.hidden=['hunt','settings','codex'].includes(key);
- setup.hidden=key==='settings'||key==='codex';
+ shared.hidden=['hunt','settings','codex','craft'].includes(key);
+ setup.hidden=key==='settings'||key==='codex'||key==='craft';
  if(reveal && $(id)?.tagName==='DETAILS')$(id).open=true;
  document.querySelectorAll('[data-view], .release-link').forEach(link=>{
   if((link.dataset.view||'settings')===key)link.setAttribute('aria-current','page');
@@ -43,6 +44,7 @@ function openHuntView(id, writeHistory=true, reveal=false){
  document.getElementById('viewTitle').textContent=title;
  document.getElementById('viewDescription').textContent=description;
  document.title=title+' · 거상 주작';
+ document.dispatchEvent(new CustomEvent('gersang:view',{detail:key}));
  if(writeHistory && location.hash!=='#'+id)history.pushState(null,'','#'+id);
  window.scrollTo({top:0,behavior:'instant'});
  if(writeHistory)document.getElementById('viewTitle').focus({preventScroll:true});
@@ -136,3 +138,22 @@ if(window.ResizeObserver){
  if(bar)new ResizeObserver(syncBarOffset).observe(bar);
 }
 syncBarOffset();
+
+/* ---------- V0.46 왼쪽 메뉴 트리 · 모바일 ☰ 드로어 ---------- */
+(() => {
+ const toggle=document.getElementById('menuToggle');
+ const backdrop=document.getElementById('navBackdrop');
+ const nav=document.getElementById('sideNav');
+ if(!toggle||!nav)return;
+ const setOpen=open=>{
+  document.body.classList.toggle('nav-open',open);
+  toggle.setAttribute('aria-expanded',open?'true':'false');
+  toggle.setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');
+  if(backdrop)backdrop.hidden=!open;
+ };
+ toggle.addEventListener('click',()=>setOpen(!document.body.classList.contains('nav-open')));
+ backdrop?.addEventListener('click',()=>setOpen(false));
+ nav.addEventListener('click',event=>{if(event.target.closest('a'))setOpen(false);});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('nav-open'))setOpen(false);});
+ window.addEventListener('resize',()=>{if(window.innerWidth>=960)setOpen(false);});
+})();
