@@ -434,7 +434,7 @@
         valueBtn.onclick = () => { state.editing = name; render(); };
         priceBox.append(valueBtn);
       }
-      priceBox.append(el('span', badge.text, badge.cls));
+      if (!(shown == null && badge.text === '단가 미확인')) priceBox.append(el('span', badge.text, badge.cls));
     }
     row.append(priceBox);
 
