@@ -35,28 +35,29 @@
 
   const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '' };
 
-  /* ---------- 시세: 기존 사이트 경로 공유 ---------- */
+  /* ---------- 시세: 아이템 도감(item-usage.js)과 같은 경로 ----------
+     사용자 입력 > 확장프로그램 라이브 시세 > prices-latest.json 육의전 > DATA.items 육의전 > 상재가 */
   function priceInfo(name) {
+    const base = snapshotLookup(name);
     const custom = store.items[name]?.price;
     if (custom != null && custom !== '' && Number.isFinite(Number(custom))) {
-      const base = snapshotLookup(name);
-      return { price: Number(custom), src: '입력', market: base.market, shop: base.shop };
+      return { price: Number(custom), src: '직접 입력', live: false, market: base.market, shop: base.shop };
     }
-    const base = snapshotLookup(name);
     if (base.market != null && base.market > 0) {
-      return { price: base.market, src: base.snap ? '거타 시세' : '육의전', market: base.market, shop: base.shop };
+      return { price: base.market, src: '육의전', live: base.live, market: base.market, shop: base.shop };
     }
     if (base.shop != null && base.shop > 0) {
-      return { price: base.shop, src: base.snap ? '거타 상재가' : '상재가', market: base.market, shop: base.shop };
+      return { price: base.shop, src: '상재가', live: base.live, market: base.market, shop: base.shop };
     }
-    return { price: null, src: null, market: base.market, shop: base.shop };
+    return { price: null, src: null, live: base.live, market: base.market, shop: base.shop };
   }
 
   function snapshotLookup(name) {
     const key = typeof canon === 'function' ? canon(name) : name;
     let id = null;
     try { id = typeof ids !== 'undefined' ? ids.get(key) : null; } catch { }
-    let shop = null, market = null, snap = null;
+    let shop = null, market = null, snap = null, live = false;
+    try { live = id != null && typeof livePrices !== 'undefined' && livePrices.has(id); } catch { }
     if (id != null && typeof DATA !== 'undefined' && DATA.items[id]) {
       const item = DATA.items[id];
       shop = num(item[1]);
@@ -64,10 +65,52 @@
     }
     try { snap = snapshotPrices?.get(key) ?? null; } catch { }
     if (snap) {
-      if (shop == null) shop = snap[1] ? Math.floor(snap[0] * 1.3) : snap[0];
+      if (shop == null) shop = typeof snapshotShop === 'function' ? snapshotShop(snap) : (snap[0] == null ? null : snap[1] ? Math.floor(snap[0] * 1.3) : snap[0]);
       if (market == null) market = num(snap[2]);
     }
-    return { shop, market, snap: !!snap, id };
+    return { shop, market, snap: !!snap, live, id };
+  }
+
+  /* ---------- 아이템 아이콘: 도감(item-usage.js)과 같은 자료 ---------- */
+  function iconUrlOf(name) {
+    if (typeof itemImages === 'undefined' || !itemImages) return null;
+    const raw = String(name || '');
+    const bases = [
+      raw.replace(/^<[^>]+>\s*/, '').replace(/^\S+\s+(?=\S)/, ''),
+      raw.replace(/^<[^>]+>\s*/, ''),
+      raw.replace(/\(거래불가\)$/, ''),
+      raw
+    ];
+    for (const base of bases) {
+      const key = typeof canon === 'function' ? canon(base) : base;
+      const url = itemImages.get(key);
+      if (url) return url;
+    }
+    return null;
+  }
+
+  function initialOf(name) {
+    const text = String(name || '').replace(/^<[^>]+>\s*/, '').replace(/[()\[\]]/g, '').trim();
+    return text.slice(0, 1) || '?';
+  }
+
+  function iconTile(name, extra) {
+    const tile = el('span', null, 'craft-icon' + (extra ? ' ' + extra : ''));
+    tile.setAttribute('aria-hidden', 'true');
+    const url = iconUrlOf(name);
+    if (!url) {
+      tile.classList.add('is-empty');
+      tile.textContent = initialOf(name);
+      return tile;
+    }
+    const img = el('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.onerror = () => { img.remove(); tile.classList.add('is-empty'); tile.textContent = initialOf(name); };
+    tile.append(img);
+    return tile;
   }
 
   /* ---------- 레시피 색인 ---------- */
@@ -245,7 +288,16 @@
   function entryButton(name, cat = state.cat) {
     const row = el('button');
     row.type = 'button';
-    row.append(el('span', name));
+    const label = el('span', name, 'craft-result-name');
+    const icon = iconUrlOf(name);
+    if (icon) {
+      const tile = el('span', null, 'craft-icon sm');
+      const img = el('img');
+      img.src = icon; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.onerror = () => tile.remove();
+      tile.append(img);
+      row.append(tile, label);
+    } else row.append(label);
     if (cat !== state.cat) {
       const label = state.data.categories.find(c => c.id === cat)?.label || '';
       row.append(el('small', label, 'craft-cat-tag'));
@@ -272,7 +324,9 @@
     const head = el('div', null, 'craft-card-head');
     const titleWrap = el('div', null, 'craft-card-title');
     const h3 = el('h3', entry.name);
-    titleWrap.append(h3);
+    const titleRow = el('div', null, 'craft-title-row');
+    titleRow.append(iconTile(entry.name, 'lg'), h3);
+    titleWrap.append(titleRow);
     const chips = el('div', null, 'craft-chips');
     const catLabel = state.data.categories.find(c => c.id === state.cat)?.label || '';
     chips.append(el('span', catLabel, 'craft-chip'));
@@ -304,6 +358,130 @@
     return card;
   }
 
+  function badgeOf(st, rec, p) {
+    if (st.craft && rec) return { text: '제작', cls: 'craft-badge is-craft' };
+    if (p.src === '직접 입력') return { text: '직접 입력', cls: 'craft-badge is-custom' };
+    if (p.src === '육의전' || p.src === '거타 시세') return { text: '육의전', cls: 'craft-badge is-market' };
+    if (p.src === '상재가' || p.src === '거타 상재가') return { text: '상재가', cls: 'craft-badge is-shop' };
+    return { text: '단가 미확인', cls: 'craft-badge is-none' };
+  }
+
+  function matRow(name, baseQty, opts) {
+    const st = matState(name, Number(baseQty) || 1);
+    const rec = recipeOf(name);
+    const p = priceInfo(name);
+    const unitInfo = st.craft && rec ? resolveUnit(name) : { unit: p.price };
+    const unit = unitInfo.unit;
+    const badge = badgeOf(st, rec, p);
+    const qty = opts?.flat ? (Number(baseQty) || 0) : (Number(st.q) || 0);
+    const base = Number(baseQty) || 1;
+
+    const row = el('div', null, 'craft-mat' + (st.off ? ' is-off' : '') + (opts?.flat ? ' is-flat' : ''));
+    const main = el('div', null, 'craft-mat-main');
+    const idBox = el('div', null, 'craft-mat-id');
+    const nameBtn = el('button', name, 'craft-mat-name');
+    nameBtn.type = 'button';
+    nameBtn.onclick = () => {
+      if (typeof window.openItemUsage === 'function') window.openItemUsage(name);
+      else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
+    };
+    idBox.append(nameBtn);
+    if (opts?.flat) {
+      const parts = [qty + '개', '1개 ' + (unit == null ? '미확인' : won(unit))];
+      if (rec) parts.push(FEE(rec, false));
+      idBox.append(el('small', parts.join(' · '), 'craft-mat-sub'));
+    } else if (rec) idBox.append(el('small', FEE(rec, st.craft), 'craft-mat-sub'));
+    main.append(iconTile(name), idBox);
+    row.append(main);
+
+    if (opts?.flat) {
+      const sumBox = el('div', null, 'craft-mat-sum');
+      if (unit == null) sumBox.append(el('span', '단가 미확인', 'craft-src warn'));
+      else sumBox.append(el('strong', big(unit * qty)), el('small', won(unit * qty)));
+      row.append(sumBox);
+      return { row, cost: unit == null ? null : unit * qty };
+    }
+
+    const priceBox = el('div', null, 'craft-mat-price');
+    if (state.editing === name) {
+      const input = el('input', null, 'craft-price-input');
+      input.type = 'number';
+      input.min = '0';
+      input.step = 'any';
+      input.value = st.price != null ? st.price : (p.price != null ? p.price : '');
+      input.setAttribute('aria-label', name + ' 단가');
+      const commit = () => {
+        state.editing = '';
+        setMat(name, { price: input.value === '' ? null : Number(input.value) });
+        render();
+      };
+      input.onchange = commit;
+      input.onkeydown = ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+        else if (ev.key === 'Escape') { state.editing = ''; render(); }
+      };
+      priceBox.append(input);
+      requestAnimationFrame(() => { input.focus(); if (input.select) input.select(); });
+    } else {
+      const derived = !!(st.craft && rec);
+      const shown = derived ? unit : (st.price != null ? Number(st.price) : p.price);
+      if (derived) {
+        priceBox.append(el('span', shown == null ? '계산 불가' : won(shown), 'craft-price-value is-static' + (shown == null ? ' is-missing' : '')));
+      } else {
+        const valueBtn = el('button', shown == null ? '단가 입력' : won(shown), 'craft-price-value' + (shown == null ? ' is-missing' : ''));
+        valueBtn.type = 'button';
+        valueBtn.title = '단가 직접 입력';
+        valueBtn.onclick = () => { state.editing = name; render(); };
+        priceBox.append(valueBtn);
+      }
+      priceBox.append(el('span', badge.text, badge.cls));
+    }
+    row.append(priceBox);
+
+    const qtyBox = el('div', null, 'craft-mat-qty');
+    const stepper = el('div', null, 'craft-stepper');
+    const minus = el('button', '−', 'craft-step');
+    minus.type = 'button';
+    minus.setAttribute('aria-label', name + ' 수량 줄이기');
+    minus.onclick = () => { setMat(name, { q: Math.max(0, qty - 1) }); render(); };
+    const qin = el('input', null, 'craft-qty-input');
+    qin.type = 'number';
+    qin.min = '0';
+    qin.step = '1';
+    qin.value = st.q;
+    qin.setAttribute('aria-label', name + ' 수량');
+    qin.onchange = () => { setMat(name, { q: Math.max(0, Number(qin.value) || 0) }); render(); };
+    const plus = el('button', '+', 'craft-step');
+    plus.type = 'button';
+    plus.setAttribute('aria-label', name + ' 수량 늘리기');
+    plus.onclick = () => { setMat(name, { q: qty + 1 }); render(); };
+    stepper.append(minus, qin, plus);
+    if (qty !== base) {
+      const resetBtn = el('button', '↺', 'craft-step craft-reset');
+      resetBtn.type = 'button';
+      resetBtn.title = '기본 수량 ' + base + '개로 되돌리기';
+      resetBtn.setAttribute('aria-label', name + ' 기본 수량으로');
+      resetBtn.onclick = () => { setMat(name, { q: base }); render(); };
+      stepper.append(resetBtn);
+    }
+    const includeBtn = el('button', st.off ? '미포함' : '포함', 'craft-pill');
+    includeBtn.type = 'button';
+    includeBtn.setAttribute('aria-pressed', st.off ? 'false' : 'true');
+    includeBtn.onclick = () => { setMat(name, { off: !st.off }); render(); };
+    qtyBox.append(stepper, includeBtn);
+    row.append(qtyBox);
+
+    const sumBox = el('div', null, 'craft-mat-sum');
+    if (st.off) sumBox.append(el('span', '제외', 'craft-src'));
+    else if (unit == null) sumBox.append(el('span', '단가 미확인', 'craft-src warn'));
+    else {
+      const cost = unit * qty;
+      sumBox.append(el('strong', big(cost)), el('small', won(cost)));
+    }
+    row.append(sumBox);
+    return { row, cost: st.off || unit == null ? null : unit * qty };
+  }
+
   function renderMats(entry) {
     const wrap = el('div', null, 'craft-mats');
     const head = el('div', null, 'craft-mats-head');
@@ -321,97 +499,15 @@
     const known = entry.qtyKnown !== false;
     if (!known) wrap.append(el('p', entry.note || '재료 수량은 직접 입력이에요.', 'craft-note'));
 
-    const table = el('table', null, 'craft-table');
-    const thead = el('thead');
-    const hr = el('tr');
-    for (const [t, c] of [['재료', 'name'], ['단가·방식', 'price'], ['수량', 'qty'], ['합계', 'sum']]) {
-      const th = el('th', t);
-      if (c === 'sum') th.className = 'num';
-      hr.append(th);
-    }
-    thead.append(hr);
-    const tbody = el('tbody');
+    const list = el('div', null, 'craft-mat-list');
     let total = 0, missing = 0;
-
     for (const [name, baseQty] of entry.mats || []) {
-      const st = matState(name, Number(baseQty) || 1);
-      const rec = recipeOf(name);
-      const p = st.price != null && st.price !== '' ? { price: Number(st.price), src: '입력' } : priceInfo(name);
-      const unitInfo = st.craft && rec ? resolveUnit(name) : { unit: p.price };
-      const unit = unitInfo.unit;
-      const line = el('tr');
-      if (st.off) line.className = 'off';
-
-      const nameCell = el('td', null, 'name');
-      const nameBtn = el('button', name, 'craft-link');
-      nameBtn.type = 'button';
-      nameBtn.onclick = () => {
-        if (typeof window.openItemUsage === 'function') window.openItemUsage(name);
-        else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
-      };
-      nameCell.append(nameBtn);
-      if (rec) {
-        const sub = el('small', FEE(rec, st.craft), 'craft-sub');
-        nameCell.append(sub);
-      }
-      line.append(nameCell);
-
-      const priceCell = el('td', null, 'price');
-      const priceWrap = el('div', null, 'craft-price');
-      const input = el('input');
-      input.type = 'number';
-      input.min = '0';
-      input.step = 'any';
-      input.value = st.price != null ? st.price : (p.price != null ? p.price : '');
-      input.setAttribute('aria-label', name + ' 단가');
-      input.onchange = () => { setMat(name, { price: input.value === '' ? null : Number(input.value) }); render(); };
-      priceWrap.append(input);
-      priceWrap.append(el('span', st.craft && rec ? '제작' : (p.src || '단가 미확인'), 'craft-src'));
-      if (rec) {
-        const toggle = el('button', st.craft ? '제작 중' : '제작', 'craft-toggle');
-        toggle.type = 'button';
-        toggle.setAttribute('aria-pressed', st.craft ? 'true' : 'false');
-        toggle.onclick = () => { setMat(name, { craft: !st.craft }); render(); };
-        priceWrap.append(toggle);
-      }
-      priceCell.append(priceWrap);
-      line.append(priceCell);
-
-      const qtyCell = el('td', null, 'qty');
-      const qtyWrap = el('div', null, 'craft-qty');
-      const minus = el('button', '−', 'craft-step'); minus.type = 'button';
-      minus.onclick = () => { setMat(name, { q: Math.max(0, (Number(st.q) || 0) - 1) }); render(); };
-      const qin = el('input'); qin.type = 'number'; qin.min = '0'; qin.step = '1'; qin.value = st.q;
-      qin.setAttribute('aria-label', name + ' 수량');
-      qin.onchange = () => { setMat(name, { q: Math.max(0, Number(qin.value) || 0) }); render(); };
-      const plus = el('button', '+', 'craft-step'); plus.type = 'button';
-      plus.onclick = () => { setMat(name, { q: (Number(st.q) || 0) + 1 }); render(); };
-      const reset = el('button', '최대', 'craft-reset'); reset.type = 'button';
-      reset.title = '기본 수량으로 되돌리기';
-      reset.onclick = () => { setMat(name, { q: Number(baseQty) || 1 }); render(); };
-      const offBtn = el('button', st.off ? '미포함' : '포함', 'craft-off');
-      offBtn.type = 'button';
-      offBtn.setAttribute('aria-pressed', st.off ? 'true' : 'false');
-      offBtn.onclick = () => { setMat(name, { off: !st.off }); render(); };
-      qtyWrap.append(minus, qin, plus, reset, offBtn);
-      qtyCell.append(qtyWrap);
-      line.append(qtyCell);
-
-      const sumCell = el('td', null, 'num sum');
-      if (st.off) sumCell.append(el('span', '제외', 'craft-src'));
-      else if (unit == null) { sumCell.append(el('span', '단가 미확인', 'craft-src warn')); missing++; }
-      else {
-        const cost = unit * (Number(st.q) || 0);
-        total += cost;
-        sumCell.append(el('strong', big(cost)), el('small', won(cost), 'craft-sub'));
-      }
-      line.append(sumCell);
-      tbody.append(line);
+      const built = matRow(name, baseQty);
+      if (built.cost != null) total += built.cost;
+      else if (!matState(name, Number(baseQty) || 1).off) missing++;
+      list.append(built.row);
     }
-    table.append(thead, tbody);
-    const scroll = el('div', null, 'craft-scroll');
-    scroll.append(table);
-    wrap.append(scroll);
+    wrap.append(list);
 
     if (state.open === 'flat') {
       const flat = new Map();
@@ -422,29 +518,14 @@
       const rows = [...flat.values()].filter(r => r.qty > 0).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
       const box = el('div', null, 'craft-flat');
       box.append(el('h4', '기본 재료 합계'));
-      const t2 = el('table', null, 'craft-table');
-      const th2 = el('thead'); const r2 = el('tr');
-      for (const t of ['기본 재료', '총 필요', '단가', '합계']) r2.append(el('th', t));
-      th2.append(r2);
-      const tb2 = el('tbody');
+      const list2 = el('div', null, 'craft-mat-list craft-flat-list');
       let sum = 0;
       for (const r of rows) {
-        const tr = el('tr');
-        const c1 = el('td', null, 'name');
-        const b = el('button', r.name, 'craft-link'); b.type = 'button';
-        b.onclick = () => { if (typeof window.openItemUsage === 'function') window.openItemUsage(r.name); };
-        c1.append(b);
-        tr.append(c1, el('td', null, 'qty'), el('td'),
-          el('td', null, 'num sum'));
-        tr.children[1].textContent = r.qty + '개';
-        tr.children[2].textContent = r.unit == null ? '미확인' : won(r.unit);
-        tr.children[3].append(el('strong', r.cost == null ? '—' : big(r.cost)));
-        if (r.cost != null) sum += r.cost;
-        tb2.append(tr);
+        const built = matRow(r.name, r.qty, { flat: true });
+        if (built.cost != null) sum += built.cost;
+        list2.append(built.row);
       }
-      t2.append(th2, tb2);
-      const sc = el('div', null, 'craft-scroll'); sc.append(t2);
-      box.append(sc, el('p', '기본 재료 합계 ' + big(sum) + ' · ' + won(sum), 'craft-note'));
+      box.append(list2, el('p', '기본 재료 합계 ' + big(sum) + ' · ' + won(sum), 'craft-note'));
       wrap.append(box);
     }
     return { node: wrap, total, missing };
@@ -462,15 +543,14 @@
 
   function renderSummary(entry, total, missing) {
     const fee = num(entry.fee);
+    const grand = total + (fee || 0);
     const box = el('div', null, 'craft-summary');
     const rows = el('dl');
     rows.append(el('dt', '재료비'), el('dd', big(total) + (missing ? ` · ${missing}종 단가 미확인` : '')));
     rows.append(el('dt', '수수료'), el('dd', fee == null ? '—' : big(fee)));
-    const grand = total + (fee || 0);
-    rows.append(el('dt', '총 제작 비용'), el('dd', big(grand)));
-    box.append(rows);
-    const exact = el('p', won(grand), 'craft-exact');
-    box.append(exact);
+    const right = el('div', null, 'craft-total');
+    right.append(el('small', '총 제작 비용'), el('strong', big(grand)), el('span', won(grand)));
+    box.append(rows, right);
     return box;
   }
 

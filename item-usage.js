@@ -259,19 +259,27 @@
   if(!data.live)content.append(element('p',data.rows.length?'외부 도감 조회가 되지 않아 확인해 둔 자료를 표시했어요.':'외부 도감에서 이 품목의 사용처를 확인하지 못했어요.','usage-note'));
   paintLinks(data.links);
  }
+ function snapOf(name) {
+  try {
+   const entry=snapshotPrices.get(canon(name));
+   if(!entry)return {shop:null,market:null,at:null};
+   return {shop:snapshotShop(entry),market:entry[2]!=null?Number(entry[2]):null,at:priceSnapshot?.at||null};
+  }catch{return {shop:null,market:null,at:null};}
+ }
  function paintPrices(row,catalog,prices) {
   const box=$('usagePrices');box.hidden=false;box.replaceChildren();
   const listing=prices?.listing;
   const base=$('bonus').value==='0';
   const id=ids.get(canon(row.name)),local=id==null?null:DATA.items[id];
   const exactLocal=local && useKey(local[0])===useKey(row.name);
-  const shop=catalog?(base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null):row.shop;
+  const stored=snapOf(row.name);
+  const shop=catalog?((base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null)??stored.shop):row.shop;
   const importedMarket=exactLocal && livePrices.has(id)?local[2]:null;
-  const market=catalog?(listing?listing.amount:importedMarket??(exactLocal?local[2]:null)):row.auction;
+  const market=catalog?(listing?listing.amount:(importedMarket??(exactLocal?local[2]:null)??stored.market)):row.auction;
   for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
    const part=element('div');part.append(element('small',label),element('strong',row.unavailable?'거래불가':value==null?(catalog&&listing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
    if(catalog && mode==='m' && (listing||market!=null)){
-    const time=listing?.asOf?new Date(listing.asOf):null;
+    const time=listing?.asOf?new Date(listing.asOf):(stored.at?new Date(stored.at):null);
     part.append(element('small',(listing?.source||'계산기에 저장된 시세')+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
    }
    box.append(part);

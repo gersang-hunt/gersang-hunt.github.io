@@ -2500,7 +2500,44 @@ table.drops th button:hover { background: none; color: var(--gold); }
 .craft-table tr.off td { opacity: .5; }
 .craft-table td.num, .craft-table th.num { text-align: right; }
 .craft-table td.name { min-width: 9rem; }
-.craft-link {
+.craft-title-row { display: flex; align-items: center; gap: .6rem; margin-bottom: .45rem; }
+.craft-title-row h3 { margin: 0; }
+
+/* 아이템 아이콘 (도감과 같은 32×32 타일) */
+.craft-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--panel-sunken);
+  overflow: hidden;
+}
+.craft-icon img { width: 100%; height: 100%; object-fit: contain; }
+.craft-icon.is-empty { color: var(--muted-dim); font: 700 .82rem/1 var(--font); }
+.craft-icon.lg { width: 2.6rem; height: 2.6rem; border-radius: 11px; }
+.craft-icon.lg.is-empty { font-size: 1.05rem; }
+
+/* 재료 행 */
+.craft-mat-list { display: grid; gap: .35rem; margin-top: .65rem; }
+.craft-mat {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.05fr) auto minmax(5.4rem, auto);
+  align-items: center;
+  gap: .35rem .7rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .02);
+  min-width: 0;
+}
+.craft-mat.is-off { opacity: .45; }
+.craft-mat.is-flat { grid-template-columns: minmax(0, 1fr) minmax(5.4rem, auto); }
+.craft-mat-main { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.craft-mat-id { min-width: 0; }
+.craft-mat-name {
   padding: 0;
   border: 0;
   background: none;
@@ -2509,48 +2546,128 @@ table.drops th button:hover { background: none; color: var(--gold); }
   text-align: left;
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: rgba(242, 184, 102, .35);
+  text-decoration-color: rgba(242, 184, 102, .28);
   text-underline-offset: 3px;
+  overflow-wrap: anywhere;
 }
-.craft-link:hover { color: var(--gold-soft); }
-.craft-sub { display: block; margin-top: .15rem; color: var(--muted-dim); font-size: .7rem; }
-.craft-price { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
-.craft-price input { width: 7.4rem; }
-.craft-src { font-size: .68rem; color: var(--muted-dim); }
-.craft-src.warn { color: var(--vermilion-soft); }
-.craft-toggle {
-  padding: .2rem .45rem;
-  border: 1px solid var(--line-strong);
+.craft-mat-name:hover { color: var(--gold-soft); }
+.craft-mat-sub { display: block; margin-top: .12rem; color: var(--muted-dim); font-size: .69rem; overflow-wrap: anywhere; }
+
+/* 단가 + 출처 배지 */
+.craft-mat-price { display: flex; align-items: center; gap: .35rem; min-width: 0; flex-wrap: wrap; }
+.craft-price-value {
+  padding: .16rem .4rem;
+  border: 1px dashed transparent;
   border-radius: 7px;
   background: none;
+  color: var(--ink-soft);
+  font: 600 .84rem/1.2 var(--font);
+  cursor: text;
+  white-space: nowrap;
+}
+.craft-price-value:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, .04); color: var(--ink); }
+.craft-price-value.is-missing { color: var(--vermilion-soft); }
+.craft-price-input {
+  width: 7rem;
+  padding: .22rem .4rem;
+  border: 1px solid var(--sky);
+  border-radius: 7px;
+  background: var(--panel-sunken);
+  color: var(--ink);
+  font: 600 .84rem/1.2 var(--font);
+  text-align: right;
+}
+.craft-badge {
+  padding: .1rem .42rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .04);
+  color: var(--muted);
+  font-size: .64rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.craft-badge.is-market { border-color: rgba(242, 184, 102, .4); background: rgba(242, 184, 102, .12); color: var(--gold-soft); }
+.craft-badge.is-shop { border-color: rgba(115, 183, 255, .35); background: rgba(115, 183, 255, .1); color: var(--sky); }
+.craft-badge.is-craft { border-color: rgba(79, 209, 165, .45); background: rgba(79, 209, 165, .13); color: var(--mint); }
+.craft-badge.is-custom { border-color: rgba(79, 209, 165, .45); background: rgba(79, 209, 165, .13); color: var(--mint); }
+.craft-badge.is-none { border-color: rgba(232, 90, 71, .4); background: rgba(232, 90, 71, .1); color: var(--vermilion-soft); }
+
+/* 수량 스텝퍼 + 포함 토글 */
+.craft-mat-qty { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; }
+.craft-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: .05rem;
+  padding: .1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel-sunken);
+}
+.craft-step {
+  min-width: 1.45rem;
+  padding: .16rem .28rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+  font: 700 .82rem/1.2 var(--font);
+  cursor: pointer;
+}
+.craft-step:hover { background: rgba(255, 255, 255, .07); color: var(--ink); }
+.craft-reset { color: var(--muted-dim); font-size: .74rem; }
+.craft-qty-input {
+  width: 2.9rem;
+  padding: .1rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 650 .84rem/1.2 var(--font);
+  text-align: center;
+  -moz-appearance: textfield;
+}
+.craft-qty-input::-webkit-outer-spin-button,
+.craft-qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.craft-pill {
+  padding: .22rem .55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .03);
   color: var(--muted);
   font: 600 .7rem/1.2 var(--font);
   cursor: pointer;
+  white-space: nowrap;
 }
-.craft-toggle[aria-pressed="true"] {
-  border-color: rgba(79, 209, 165, .5);
-  background: rgba(79, 209, 165, .14);
-  color: var(--mint);
+.craft-pill[aria-pressed="true"] { border-color: rgba(79, 209, 165, .5); background: rgba(79, 209, 165, .14); color: var(--mint); }
+.craft-pill[aria-pressed="false"] { border-color: rgba(232, 90, 71, .45); background: rgba(232, 90, 71, .12); color: var(--vermilion-soft); }
+
+/* 합계 */
+.craft-mat-sum { min-width: 0; text-align: right; }
+.craft-mat-sum strong { display: block; color: var(--ink); font-size: .95rem; font-weight: 700; }
+.craft-mat-sum small { color: var(--muted-dim); font-size: .68rem; }
+
+.craft-total { display: flex; flex-direction: column; align-items: flex-end; gap: .05rem; }
+.craft-total small { color: var(--muted-dim); font-size: .7rem; }
+.craft-total strong { color: var(--gold-soft); font-size: 1.45rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+.craft-total span { color: var(--muted); font-size: .76rem; }
+
+@media (max-width: 760px) {
+  .craft-mat {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main sum" "price qty";
+    row-gap: .45rem;
+    padding: .6rem .6rem;
+  }
+  .craft-mat-main { grid-area: main; }
+  .craft-mat-sum { grid-area: sum; align-self: start; }
+  .craft-mat-price { grid-area: price; }
+  .craft-mat-qty { grid-area: qty; }
+  .craft-mat-name { font-size: .9rem; }
+  .craft-mat-sum strong { font-size: 1rem; }
+  .craft-total strong { font-size: 1.3rem; }
+  .craft-icon, .craft-icon.lg { width: 1.85rem; height: 1.85rem; border-radius: 8px; }
 }
-.craft-qty { display: flex; align-items: center; gap: .2rem; }
-.craft-qty input { width: 4.1rem; text-align: right; }
-.craft-step, .craft-reset, .craft-off {
-  padding: .22rem .45rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, .03);
-  color: var(--ink-soft);
-  font: 600 .74rem/1.2 var(--font);
-  cursor: pointer;
-}
-.craft-step { min-width: 1.6rem; }
-.craft-reset { color: var(--muted); }
-.craft-off[aria-pressed="true"] {
-  border-color: rgba(232, 90, 71, .5);
-  background: rgba(232, 90, 71, .14);
-  color: var(--vermilion-soft);
-}
-.craft-table td.sum strong { display: block; font-size: .86rem; }
+
 .craft-flat { margin-top: .9rem; padding-top: .8rem; border-top: 1px dashed var(--line-strong); }
 .craft-flat h4 { margin: 0 0 .2rem; font-size: .92rem; }
 .craft-fields { display: flex; flex-wrap: wrap; gap: .7rem; margin: .8rem 0 .2rem; }
@@ -2562,10 +2679,14 @@ table.drops th button:hover { background: none; color: var(--gold); }
   .craft-card, .craft-mats { padding: .85rem .8rem; }
   .craft-summary { flex-direction: column; align-items: flex-start; }
   .craft-table { min-width: 31rem; }
-  .craft-price input { width: 6.2rem; }
-  .craft-qty { flex-wrap: wrap; }
+  .craft-total { align-items: flex-start; }
 }
-.craft-results button { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; }
+.craft-results button { display: flex; align-items: center; justify-content: flex-start; gap: .4rem; }
+.craft-result-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.craft-results button .craft-cat-tag { margin-left: auto; }
+.craft-icon.sm { width: 1.45rem; height: 1.45rem; border-radius: 6px; }
+.craft-price-value.is-static { cursor: default; border-style: none; }
+.craft-price-value.is-static:hover { border-color: transparent; background: none; color: var(--ink-soft); }
 .craft-cat-tag {
   flex: 0 0 auto;
   padding: .05rem .35rem;
