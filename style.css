@@ -2749,3 +2749,75 @@ table.drops th button:hover { background: none; color: var(--gold); }
   cursor: pointer;
 }
 @media (max-width: 959px) { .nav-head { display: flex; } }
+
+/* 용병 상세 (V0.51) */
+.craft-filters { display: flex; flex-wrap: wrap; gap: .45rem; margin: .1rem 0 .4rem; }
+.craft-filters[hidden] { display: none; }
+.craft-filters label { display: flex; flex-direction: column; gap: .15rem; font-size: .7rem; color: var(--muted-dim); }
+.craft-filters select {
+  padding: .3rem .5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--panel-sunken);
+  color: var(--ink-soft);
+  font: 600 .8rem/1.2 var(--font);
+}
+.craft-merc {
+  display: grid;
+  gap: .55rem;
+  margin-top: .85rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--line-soft);
+}
+.craft-merc-head { display: flex; align-items: center; gap: .45rem; }
+.craft-merc-head h4 { margin: 0; font-size: .95rem; }
+.craft-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr)); gap: .35rem; }
+.craft-stat {
+  padding: .38rem .5rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .02);
+}
+.craft-stat span { display: block; font-size: .66rem; color: var(--muted-dim); }
+.craft-stat strong { font-size: .92rem; color: var(--ink); font-weight: 700; }
+.craft-obtain { display: grid; gap: .18rem; font-size: .79rem; color: var(--ink-soft); }
+.craft-obtain p { margin: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.craft-obtain b { margin-right: .4rem; color: var(--muted-dim); font-weight: 600; }
+.craft-skills { display: grid; gap: .3rem; }
+.craft-skill {
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .02);
+}
+.craft-skill summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  padding: .42rem .55rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: .84rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+.craft-skill summary::-webkit-details-marker { display: none; }
+.craft-skill[open] summary { border-bottom: 1px solid var(--line-soft); }
+.craft-skill-name { min-width: 0; overflow-wrap: anywhere; }
+.craft-skill-kind {
+  padding: .06rem .38rem;
+  border: 1px solid rgba(122, 182, 255, .32);
+  border-radius: 999px;
+  background: rgba(122, 182, 255, .12);
+  color: #a8ccff;
+  font-size: .64rem;
+  font-weight: 700;
+}
+.craft-skill-mp { margin-left: auto; color: var(--muted-dim); font-size: .7rem; font-weight: 500; }
+.craft-skill-body { display: grid; gap: .2rem; padding: .45rem .55rem .55rem; font-size: .77rem; color: var(--muted); }
+.craft-skill-body p { margin: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.craft-skill-body b { margin-right: .35rem; color: var(--muted-dim); font-weight: 600; }
+@media (max-width: 640px) {
+  .craft-stats { grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr)); }
+  .craft-skill-mp { margin-left: 0; }
+}

@@ -33,7 +33,7 @@
   try { store = Object.assign(store, JSON.parse(localStorage.getItem(LS_KEY) || '{}')); } catch { }
   const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch { } };
 
-  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '' };
+  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '', nation: '', tier: '' };
 
   /* ---------- 시세: 아이템 도감(item-usage.js)과 같은 경로 ----------
      사용자 입력 > 확장프로그램 라이브 시세 > prices-latest.json 육의전 > DATA.items 육의전 > 상재가 */
@@ -131,7 +131,8 @@
           name: entry.name, fee: entry.fee ?? null, mats: entry.mats, out: 1,
           npc: entry.npc, place: entry.place, kind: cat.id, cond: entry.cond,
           src: entry.src, origin: entry.origin,
-          qtyKnown: entry.qtyKnown !== false, note: entry.note
+          qtyKnown: entry.qtyKnown !== false, note: entry.note,
+          levelOnly: entry.levelOnly || []
         });
       }
     }
@@ -163,7 +164,9 @@
       const rec = recipeOf(name);
       const sub = new Set(seen); sub.add(name);
       let total = num(rec.fee) || 0, ok = rec.mats.length > 0;
+      const lv = rec.levelOnly || [];
       for (const [mn, mq] of rec.mats) {
+        if (lv.includes(mn)) continue; // 레벨링 전직(비용 없음)
         const r = resolveUnit(mn, sub, depth + 1);
         if (r.unit == null) { ok = false; continue; }
         total += r.unit * (Number(mq) || 1);
@@ -174,18 +177,20 @@
     return { unit: p.price ?? null, viaCraft: false, src: p.src, price: p.price };
   }
 
-  function flatten(name, qty, seen = new Set(), out = new Map(), depth = 0) {
+  function flatten(name, qty, seen = new Set(), out = new Map(), depth = 0, levelOnly = new Set()) {
     const st = matState(name, qty);
     if (st.off) return out;
     const rec = recipeOf(name);
     if (st.craft && rec && !seen.has(name) && depth < 12) {
       const sub = new Set(seen); sub.add(name);
-      for (const [mn, mq] of rec.mats) flatten(mn, (Number(mq) || 1) * qty, sub, out, depth + 1);
+      const lv = new Set(levelOnly);
+      for (const n of rec.levelOnly || []) lv.add(n);
+      for (const [mn, mq] of rec.mats) flatten(mn, (Number(mq) || 1) * qty, sub, out, depth + 1, lv);
       return out;
     }
     const key = name;
     const prev = out.get(key);
-    const p = st.price != null && st.price !== '' ? { price: Number(st.price) } : priceInfo(name);
+    const p = levelOnly.has(name) ? { price: 0 } : (st.price != null && st.price !== '' ? { price: Number(st.price) } : priceInfo(name));
     if (prev) { prev.qty += qty; prev.cost = prev.unit == null ? null : prev.unit * prev.qty; }
     else out.set(key, { name, qty, unit: p.price ?? null, cost: p.price == null ? null : p.price * qty });
     return out;
@@ -229,6 +234,45 @@
     return listOf(cat).find(e => e.name === name) || null;
   }
 
+  /* 용병 분류는 국적·등급으로 좁혀 볼 수 있게 한다. */
+  function visible(cat) {
+    const list = listOf(cat);
+    if (cat !== 'mercenary' || (!state.nation && !state.tier)) return list;
+    return list.filter(e => (!state.nation || e.nation === state.nation) && (!state.tier || e.tier === state.tier));
+  }
+
+  function renderFilters() {
+    const box = $c('craftFilters');
+    if (!box || !state.data) return;
+    const list = listOf('mercenary');
+    const hasMeta = list.some(e => e.nation || e.tier);
+    if (state.cat !== 'mercenary' || !hasMeta) { box.hidden = true; return; }
+    box.hidden = false;
+    const nations = [...new Set(list.map(e => e.nation).filter(Boolean))];
+    const tiers = ['용병', '1차장수', '2차장수', '각성'].filter(t => list.some(e => e.tier === t));
+    const build = (labelText, values, key, current) => {
+      const label = el('label');
+      label.append(el('span', labelText));
+      const sel = el('select');
+      const all = el('option', '전체');
+      all.value = '';
+      sel.append(all);
+      for (const v of values) {
+        const o = el('option', v);
+        o.value = v;
+        sel.append(o);
+      }
+      sel.value = current;
+      sel.onchange = () => { state[key] = sel.value; render(); };
+      label.append(sel);
+      return label;
+    };
+    box.replaceChildren(
+      build('국적', nations, 'nation', state.nation),
+      build('등급', tiers, 'tier', state.tier)
+    );
+  }
+
   function renderTabs() {
     const box = $c('craftTabs');
     if (!box || !state.data) return;
@@ -251,7 +295,7 @@
     const results = $c('craftResults');
     const label = $c('craftPicked');
     if (!results) return;
-    const list = listOf(state.cat);
+    const list = visible(state.cat);
     const q = state.query.trim().toLowerCase();
     const info = $c('craftCount');
     if (label) label.textContent = state.name || '목록에서 고르기';
@@ -319,6 +363,85 @@
     return mats.map(([n, q]) => `${n} ×${q}`).join(' · ');
   }
 
+  /* ---------- 용병 상세(능력치·전직·스킬) ---------- */
+  const pct = v => v == null || v === '' ? '—' : v + '%';
+
+  function mercBlock(entry) {
+    const wrap = el('div', null, 'craft-merc');
+    const st = entry.stats || {};
+
+    const statsHead = el('div', null, 'craft-merc-head');
+    statsHead.append(el('h4', '기본 능력치'));
+    if (entry.bonus) statsHead.append(el('span', entry.bonus, 'craft-count'));
+    wrap.append(statsHead);
+
+    const grid = el('div', null, 'craft-stats');
+    const tiles = [
+      ['힘', st['힘']], ['민첩', st['민첩']], ['생명', st['생명']], ['지력', st['지력']],
+      ['타격저항', pct(st['타저'])], ['마법저항', pct(st['마저'])],
+      ['속성', entry.element ? entry.element + '속성' : '—'],
+      ['속성값', entry.elementValue != null ? entry.elementValue : '—']
+    ];
+    for (const [label, value] of tiles) {
+      const tile = el('div', null, 'craft-stat');
+      tile.append(el('span', label), el('strong', value == null || value === '' ? '—' : String(value)));
+      grid.append(tile);
+    }
+    wrap.append(grid);
+
+    const obtain = el('div', null, 'craft-obtain');
+    const line = (k, v) => {
+      if (!v) return;
+      const p = el('p');
+      p.append(el('b', k), document.createTextNode(v));
+      obtain.append(p);
+    };
+    const label = entry.tier === '용병' ? '고용 장소' : '전직 장소';
+    line(label, [entry.npc, entry.place].filter(Boolean).join(' · '));
+    line('조건', entry.cond);
+    if ((entry.promotions || []).length) {
+      line(entry.tier === '용병' ? '전직 대상' : '선행 용병', entry.promotions.join(' · ') + ((entry.altPrior || []).length ? ' 중 1종' : ''));
+    }
+    const itemMats = (entry.mats || []).filter(([n]) => !(entry.levelOnly || []).includes(n));
+    if (itemMats.length) line('전직 재료', itemMats.map(([n, q]) => `${n} ×${q}`).join(' · '));
+    if (entry.weapon) line('무기', entry.weapon);
+    if (entry.recommend) line('추천 스텟', entry.recommend);
+    if (entry.note) line('참고', entry.note);
+    if (obtain.childElementCount) wrap.append(obtain);
+
+    const skillHead = el('div', null, 'craft-merc-head');
+    skillHead.append(el('h4', '스킬'));
+    skillHead.append(el('span', (entry.skills || []).length + '개', 'craft-count'));
+    wrap.append(skillHead);
+
+    if (!(entry.skills || []).length) {
+      wrap.append(el('p', '고유 스킬 정보가 없어요. 무기 스킬은 장착 무기를 확인하세요.', 'craft-note'));
+      return wrap;
+    }
+    const list = el('div', null, 'craft-skills');
+    for (const sk of entry.skills) {
+      const box = el('details', null, 'craft-skill');
+      const sum = el('summary');
+      sum.append(el('span', sk.kind || '고유', 'craft-skill-kind'));
+      sum.append(el('span', sk.name, 'craft-skill-name'));
+      if (sk.mp) sum.append(el('span', sk.mp + (String(sk.mp).includes('mp') ? '' : ' mp'), 'craft-skill-mp'));
+      box.append(sum);
+      const body = el('div', null, 'craft-skill-body');
+      const add = (k, v) => { if (!v) return; const p = el('p'); p.append(el('b', k), document.createTextNode(v)); body.append(p); };
+      add('기능', sk.fn);
+      add('공식', sk.formula);
+      add('설명', sk.desc);
+      add('영향', sk.effect);
+      add('범위', sk.range);
+      add('무기', sk.weapon);
+      add('추천', sk.stat);
+      if (body.childElementCount) box.append(body);
+      list.append(box);
+    }
+    wrap.append(list);
+    return wrap;
+  }
+
   function renderItemCard(entry) {
     const card = el('div', null, 'craft-card');
     const head = el('div', null, 'craft-card-head');
@@ -329,8 +452,11 @@
     titleWrap.append(titleRow);
     const chips = el('div', null, 'craft-chips');
     const catLabel = state.data.categories.find(c => c.id === state.cat)?.label || '';
-    chips.append(el('span', catLabel, 'craft-chip'));
-    if (entry.tier) chips.append(el('span', entry.tier, 'craft-chip'));
+    if (entry.tier) {
+      const what = [entry.nation, entry.tier].filter(Boolean).join(' · ');
+      chips.append(el('span', what, 'craft-chip'));
+    } else chips.append(el('span', catLabel, 'craft-chip'));
+    if (entry.element) chips.append(el('span', entry.element + '속성', 'craft-chip soft'));
     if (entry.cond) chips.append(el('span', entry.cond, 'craft-chip soft'));
     if (entry.confirmed === false) chips.append(el('span', '도감 자료(미확인)', 'craft-chip warn'));
     titleWrap.append(chips);
@@ -355,10 +481,12 @@
     if (entry.cond) addMeta('조건', entry.cond);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));
     if (meta.childElementCount) card.append(meta);
+    if (entry.stats || (entry.skills || []).length) card.append(mercBlock(entry));
     return card;
   }
 
   function badgeOf(st, rec, p) {
+    if (p.src === '레벨링') return { text: '레벨링', cls: 'craft-badge is-shop' };
     if (st.craft && rec) return { text: '제작', cls: 'craft-badge is-craft' };
     if (p.src === '직접 입력') return { text: '직접 입력', cls: 'craft-badge is-custom' };
     if (p.src === '육의전' || p.src === '거타 시세') return { text: '육의전', cls: 'craft-badge is-market' };
@@ -369,7 +497,8 @@
   function matRow(name, baseQty, opts) {
     const st = matState(name, Number(baseQty) || 1);
     const rec = recipeOf(name);
-    const p = priceInfo(name);
+    const isLevel = !!(opts?.levelOnly || []).includes(name);
+    const p = isLevel ? { price: 0, src: '레벨링', live: false, market: null, shop: null } : priceInfo(name);
     const unitInfo = st.craft && rec ? resolveUnit(name) : { unit: p.price };
     const unit = unitInfo.unit;
     const badge = badgeOf(st, rec, p);
@@ -425,7 +554,9 @@
     } else {
       const derived = !!(st.craft && rec);
       const shown = derived ? unit : (st.price != null ? Number(st.price) : p.price);
-      if (derived) {
+      if (isLevel) {
+        priceBox.append(el('span', '레벨링 전직', 'craft-price-value is-static'));
+      } else if (derived) {
         priceBox.append(el('span', shown == null ? '계산 불가' : won(shown), 'craft-price-value is-static' + (shown == null ? ' is-missing' : '')));
       } else {
         const valueBtn = el('button', shown == null ? '단가 입력' : won(shown), 'craft-price-value' + (shown == null ? ' is-missing' : ''));
@@ -435,7 +566,7 @@
         priceBox.append(valueBtn);
       }
       if (!(shown == null && badge.text === '단가 미확인')) priceBox.append(el('span', badge.text, badge.cls));
-      if (rec) {
+      if (rec && !isLevel) {
         const craftBtn = el('button', st.craft ? '제작 중' : '제작', 'craft-toggle');
         craftBtn.type = 'button';
         craftBtn.title = st.craft ? '하위 재료로 계산 끄기' : '하위 재료까지 풀어 단가 계산';
@@ -512,7 +643,7 @@
     let total = 0, missing = 0;
     const missingNames = [];
     for (const [name, baseQty] of entry.mats || []) {
-      const built = matRow(name, baseQty);
+      const built = matRow(name, baseQty, { levelOnly: entry.levelOnly });
       if (built.cost != null) total += built.cost;
       else if (!matState(name, Number(baseQty) || 1).off) { missing++; missingNames.push(name); }
       list.append(built.row);
@@ -523,7 +654,7 @@
       const flat = new Map();
       for (const [name, baseQty] of entry.mats || []) {
         const st = matState(name, Number(baseQty) || 1);
-        flatten(name, Number(st.q) || 0, new Set([entry.name]), flat);
+        flatten(name, Number(st.q) || 0, new Set([entry.name]), flat, 0, new Set(entry.levelOnly || []));
       }
       const rows = [...flat.values()].filter(r => r.qty > 0).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
       const box = el('div', null, 'craft-flat');
@@ -531,7 +662,7 @@
       const list2 = el('div', null, 'craft-mat-list craft-flat-list');
       let sum = 0;
       for (const r of rows) {
-        const built = matRow(r.name, r.qty, { flat: true });
+        const built = matRow(r.name, r.qty, { flat: true, levelOnly: entry.levelOnly });
         if (built.cost != null) sum += built.cost;
         list2.append(built.row);
       }
@@ -632,6 +763,7 @@
   function render() {
     if (!state.data) return;
     renderTabs();
+    renderFilters();
     renderPicker();
     const body = $c('craftBody');
     if (!body) return;
