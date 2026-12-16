@@ -510,10 +510,11 @@
 
     const list = el('div', null, 'craft-mat-list');
     let total = 0, missing = 0;
+    const missingNames = [];
     for (const [name, baseQty] of entry.mats || []) {
       const built = matRow(name, baseQty);
       if (built.cost != null) total += built.cost;
-      else if (!matState(name, Number(baseQty) || 1).off) missing++;
+      else if (!matState(name, Number(baseQty) || 1).off) { missing++; missingNames.push(name); }
       list.append(built.row);
     }
     wrap.append(list);
@@ -537,7 +538,7 @@
       box.append(list2, el('p', '기본 재료 합계 ' + big(sum) + ' · ' + won(sum), 'craft-note'));
       wrap.append(box);
     }
-    return { node: wrap, total, missing };
+    return { node: wrap, total, missing, missingNames };
   }
 
   function FEE(rec, crafting) {
@@ -550,12 +551,15 @@
     return parts.join(' · ');
   }
 
-  function renderSummary(entry, total, missing) {
+  function renderSummary(entry, total, missing, missingNames = []) {
     const fee = num(entry.fee);
     const grand = total + (fee || 0);
     const box = el('div', null, 'craft-summary');
     const rows = el('dl');
-    rows.append(el('dt', '재료비'), el('dd', big(total) + (missing ? ` · ${missing}종 단가 미확인` : '')));
+    const missingLabel = missing
+      ? ` · ${missingNames.slice(0, 3).join('·')}${missingNames.length > 3 ? ' 외 ' + (missingNames.length - 3) + '종' : ''} 단가 미확인`
+      : '';
+    rows.append(el('dt', '재료비'), el('dd', big(total) + missingLabel));
     rows.append(el('dt', '수수료'), el('dd', fee == null ? '—' : big(fee)));
     const right = el('div', null, 'craft-total');
     right.append(el('small', '총 제작 비용'), el('strong', big(grand)), el('span', won(grand)));
@@ -639,7 +643,7 @@
     const mats = entry.mats?.length ? renderMats(entry) : null;
     const frag = document.createDocumentFragment();
     frag.append(head);
-    if (mats) { frag.append(renderSummary(entry, mats.total, mats.missing), mats.node); }
+    if (mats) { frag.append(renderSummary(entry, mats.total, mats.missing, mats.missingNames), mats.node); }
     else frag.append(el('p', '이 항목은 재료 없이 수수료·조건으로만 만들어져요.', 'craft-note'));
     body.replaceChildren(frag);
   }

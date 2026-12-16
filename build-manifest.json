@@ -1,6 +1,6 @@
 {
-  "version": "0.48.0",
-  "generatedAt": "2026-12-16T15:06:48Z",
+  "version": "0.49.0",
+  "generatedAt": "2026-12-16T15:45:00Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
@@ -50,8 +50,9 @@
     "source": "gerniverse.app 도감·제작 계산기 + geota.co.kr 용병·아이템 제작 계산기"
   },
   "priceSnapshot": {
-    "updatedAt": "2026-12-16T14:50:30Z",
-    "yukeuijeonItems": 21,
+    "updatedAt": "2026-12-16T15:40:00Z",
+    "yukeuijeonItems": 27,
     "yukeuijeonSource": "https://geota.co.kr/gersang/yukeuijeon/2"
-  }
+  },
+  "iconEntries": 12613
 }
