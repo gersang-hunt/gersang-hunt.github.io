@@ -294,6 +294,8 @@
     const meta = el('dl', null, 'craft-meta');
     const addMeta = (k, v) => { if (!v) return; meta.append(el('dt', k), el('dd', v)); };
     addMeta('제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
+    const catInfo = state.data.categories.find(c => c.id === state.cat);
+    if (catInfo?.src) addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));
     if (entry.cond) addMeta('조건', entry.cond);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));
     if (meta.childElementCount) card.append(meta);
