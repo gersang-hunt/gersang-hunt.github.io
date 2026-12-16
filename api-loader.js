@@ -3,7 +3,7 @@
   let loading;
   const loadApi = () => loading ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'api-core.js?v=373';
+    script.src = 'api-core.js?v=374';
     script.onload = () => window.__gersangApi
       ? resolve(window.__gersangApi)
       : reject(new Error('사냥터 데이터를 불러오지 못했어요.'));
