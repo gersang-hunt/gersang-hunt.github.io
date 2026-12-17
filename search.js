@@ -30,7 +30,9 @@ function bindGroundFinder(view,inputId,resultsId,statusId) {
      button.type='button';
      const title=document.createElement('strong'),meta=document.createElement('span');
      title.textContent=group.name;
-     meta.textContent=[group.location,group.element&&group.element+'속성'].filter(Boolean).join(' · ');
+     meta.textContent=[group.location,group.element&&group.element+'속성',
+      group.match&&group.match!==group.name?'출현 '+group.match:'',group.type==='monster'?'확률표 단독 몬스터':'']
+      .filter(Boolean).join(' · ');
      button.append(title,meta);
      button.onclick=()=>loadGroup(group.id,group.name,view);
      return button;

@@ -209,7 +209,38 @@
   }
   return box;
  }
+ function monsterPanel(monster){
+  const box=element('section',null,'set-panel');
+  const head=element('div',null,'set-head');
+  head.append(element('h4','몬스터 정보'),element('span',[monster.element&&monster.element+'속성',monster.source].filter(Boolean).join(' · '),'set-badge'));
+  box.append(head);
+  if(monster.location)box.append(element('p','출현지 · '+monster.location,'usage-note'));
+  if(monster.group)box.append(element('p','편성 · '+monster.group,'usage-note'));
+  if(monster.formation?.length)box.append(element('p','출현 구성 · '+monster.formation.map(([name,count])=>name+' × '+count).join(', '),'usage-note'));
+  const drops=monster.drops||[];
+  const list=element('ul',null,'use-grid');
+  for(const drop of drops){
+   const li=element('li'),info=element('div');
+   const icon=itemImages.get(canon(drop.name));
+   if(icon)li.append(image(icon));
+   const next=element('button',drop.name,'usage-next');
+   next.type='button';next.setAttribute('aria-label',drop.name+' 가격과 사용처 보기');
+   next.onclick=()=>{trail.push(current);openItem({name:drop.name},true,true);};
+   info.append(next);
+   info.append(element('span',drop.chance.toLocaleString('ko-KR',{maximumFractionDigits:3})+'%', 'use-qty'));
+   const price=drop.unavailable?'거래불가':drop.market?currency.format(drop.market):(drop.shop!=null?currency.format(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):'시세 미확인');
+   info.append(element('small',(drop.market?'육의전 ':'상재 ')+price));
+   li.append(info);list.append(li);
+  }
+  box.append(drops.length?list:element('p','확률표에 등록된 드랍 품목이 없어요.','usage-note'));
+  return box;
+ }
  function paint(data) {
+  if(data.monster && !(data.rows||[]).length && !data.equipment && !data.recipe){
+   content.replaceChildren(monsterPanel(data.monster),
+    element('p','몬스터 이름으로 찾았어요. 품목 이름을 누르면 사용처와 시세를 볼 수 있습니다.','usage-note'));
+   return;
+  }
   const groups=kind=>data.rows.filter(row=>row.kind===kind);
   const list=element('div',null,'usage-categories');
   const panels=element('div');
@@ -233,6 +264,7 @@
     button.type='button';button.addEventListener('click',()=>select(kind));buttons.set(kind,button);list.append(button);
   }
   const sections=[];
+  if(data.monster)sections.push(monsterPanel(data.monster));
   if(data.variant)sections.push(element('p','기본 품목 '+data.variant.name+'의 정보를 함께 표시했어요. 강화·주술·거래불가 여부에 따라 실제 능력치와 가격은 다를 수 있어요.','usage-note'));
   if(data.equipment)sections.push(gearPanel(data.equipment));
   if(data.recipe)sections.push(recipePanel(data.recipe));
