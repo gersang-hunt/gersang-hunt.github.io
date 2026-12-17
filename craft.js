@@ -106,10 +106,10 @@
     return text.slice(0, 1) || '?';
   }
 
-  function iconTile(name, extra) {
+  function iconTile(name, extra, explicit) {
     const tile = el('span', null, 'craft-icon' + (extra ? ' ' + extra : ''));
     tile.setAttribute('aria-hidden', 'true');
-    const url = iconUrlOf(name);
+    const url = explicit || iconUrlOf(name);
     if (!url) {
       tile.classList.add('is-empty');
       tile.textContent = initialOf(name);
@@ -496,7 +496,7 @@
     const row = el('button');
     row.type = 'button';
     const label = el('span', name, 'craft-result-name');
-    const icon = iconUrlOf(name);
+    const icon = (cat !== 'item' ? entryOf(cat, name)?.img : null) || iconUrlOf(name);
     if (icon) {
       const tile = el('span', null, 'craft-icon sm');
       const img = el('img');
@@ -773,7 +773,7 @@
     const titleWrap = el('div', null, 'craft-card-title');
     const h3 = el('h3', entry.name);
     const titleRow = el('div', null, 'craft-title-row');
-    titleRow.append(iconTile(entry.name, 'lg'), h3);
+    titleRow.append(iconTile(entry.name, 'lg', entry.img), h3);
     titleWrap.append(titleRow);
     const chips = el('div', null, 'craft-chips');
     const catLabel = state.data.categories.find(c => c.id === state.cat)?.label || '';
