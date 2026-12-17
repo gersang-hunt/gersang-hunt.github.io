@@ -169,7 +169,10 @@
    const first=data.rows.find(row=>row.kind!=='other');
    if(first){
     const verbs={craft:'제작·강화에',mercenary:'고용·전직·각성에',quest:'퀘스트에',system:'콘텐츠에'};
-    box.append(element('p',first.name+' '+verbs[first.kind]+(first.qty==null?' 사용됩니다.':' '+currency.format(first.qty)+'개가 필요합니다.')));
+    // V0.57: 같은 사용처가 여러 건이면 하나만 말하지 않고 '등 N종'으로 적는다(예: 심연의 유기체 4종).
+    const same=data.rows.filter(row=>row.kind===first.kind&&row.qty===first.qty);
+    const label=same.length>1?first.name+' 등 '+same.length+'종':first.name;
+    box.append(element('p',label+' '+verbs[first.kind]+(first.qty==null?' 사용됩니다.':' '+currency.format(first.qty)+'개'+(same.length>1?'씩':'')+' 필요합니다.')));
     if(first.source)box.append(link('사용처 출처',first.source));
    } else box.append(element('p','국내 자료에서 이 품목의 효과를 아직 확인하지 못했어요.','usage-note'));
   }
