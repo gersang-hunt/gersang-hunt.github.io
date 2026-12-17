@@ -800,7 +800,7 @@
     const body = $c('craftBody');
     if (!body) return;
     if (state.cat === 'constellation') { body.replaceChildren(renderConstellation()); return; }
-    const entry = entryOf(state.cat, state.name) || listOf(state.cat)[0];
+    const entry = visible(state.cat).find(e => e.name === state.name) || visible(state.cat)[0] || listOf(state.cat)[0];
     if (!entry) { body.replaceChildren(el('p', '이 분류에는 아직 자료가 없어요.', 'craft-empty')); return; }
     state.name = entry.name;
     const head = renderItemCard(entry);
