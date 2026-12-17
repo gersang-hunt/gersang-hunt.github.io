@@ -1,6 +1,6 @@
 {
-  "version": "0.53.0",
-  "generatedAt": "2026-12-17T01:40:00Z",
+  "version": "0.54.0",
+  "generatedAt": "2026-12-17T03:20:00Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
@@ -39,15 +39,15 @@
     "categories": {
       "mercenary": 155,
       "item": 0,
-      "enhancement": 1,
-      "formation": 11,
+      "enhancement": 283,
+      "formation": 51,
       "spirit": 25,
-      "riding": 14,
-      "constellation": 0
+      "riding": 19,
+      "constellation": 5
     },
     "items": 1768,
     "constellationLevels": 11,
-    "source": "gerniverse.app 도감·제작 계산기 + geota.co.kr 용병·아이템 제작 계산기 + geota 정령 도감·gersangjjang 정령 자료"
+    "source": "거니버스·거타 + 거상짱(전설장수·각성·개조 전용템, 진법·진형, 탈것, 별자리) + 지플릭스(진법표·승마술)"
   },
   "priceSnapshot": {
     "updatedAt": "2026-12-16T17:33:59Z",

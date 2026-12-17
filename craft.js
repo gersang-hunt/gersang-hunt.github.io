@@ -33,7 +33,7 @@
   try { store = Object.assign(store, JSON.parse(localStorage.getItem(LS_KEY) || '{}')); } catch { }
   const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch { } };
 
-  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '', nation: '', tier: '', element: '' };
+  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '', nation: '', tier: '', element: '', group: '', itemNpc: '', itemSort: 'usage', usage: new Map() };
 
   /* ---------- 시세: 아이템 도감(item-usage.js)과 같은 경로 ----------
      사용자 입력 > 확장프로그램 라이브 시세 > prices-latest.json 육의전 > DATA.items 육의전 > 상재가 */
@@ -128,6 +128,7 @@
   /* ---------- 레시피 색인 ---------- */
   function buildIndex(data) {
     state.recipes.clear();
+    state.usage = new Map();
     for (const [name, rec] of Object.entries(data.items || {})) {
       if (!rec?.mats?.length) continue;
       state.recipes.set(name, {
@@ -146,6 +147,19 @@
           qtyKnown: entry.qtyKnown !== false, note: entry.note,
           levelOnly: entry.levelOnly || []
         });
+      }
+    }
+    /* 어떤 품목이 다른 제작의 재료로 몇 번 쓰이는지 — 아이템 탭 '많이 쓰는 순' 정렬에 쓴다. */
+    const bump = name => state.usage.set(name, (state.usage.get(name) || 0) + 1);
+    for (const [, rec] of state.recipes) {
+      for (const [mn] of rec.mats) bump(mn);
+    }
+    /* 카테고리 항목 이름 → { cat, entry } 색인 (재료 클릭 시 용병·탈것 정보 팝업) */
+    state.entryIndex = new Map();
+    for (const cat of data.categories || []) {
+      for (const entry of cat.entries || []) {
+        if (!entry?.name) continue;
+        if (!state.entryIndex.has(entry.name)) state.entryIndex.set(entry.name, { cat: cat.id, entry });
       }
     }
   }
@@ -218,7 +232,7 @@
         buildIndex(data);
         if (!state.name) {
           const saved = store.targets[state.cat];
-          const first = listOf(state.cat)[0]?.name;
+          const first = defaultName(state.cat);
           state.name = saved || first || null;
         }
         render();
@@ -239,11 +253,25 @@
       return Object.keys(state.data.items || {}).sort((a, b) => koreanNames ? koreanNames.compare(a, b) : a.localeCompare(b)).map(name => ({ name, kind: 'item', ...state.data.items[name] }));
     }
     const found = state.data.categories.find(c => c.id === cat);
-    return (found?.entries || []).slice().sort((a, b) => koreanNames ? koreanNames.compare(a.name, b.name) : a.localeCompare(b.name));
+    const cmp = (a, b) => koreanNames ? koreanNames.compare(a.name, b.name) : a.localeCompare(b.name);
+    const entries = (found?.entries || []).slice();
+    /* 정령은 속성(물→불→바람→뇌전→땅) 안에서 하급 → 중급 → 상급 → 최상급 → 전설 순서로 보여 준다. */
+    if (cat === 'spirit') {
+      const ei = e => { const i = SPIRIT_ELEMENTS.findIndex(x => x.code === e.element); return i < 0 ? 99 : i; };
+      const ti = e => { const i = SPIRIT_TIERS.indexOf(e.tier); return i < 0 ? 99 : i; };
+      return entries.sort((a, b) => ei(a) - ei(b) || ti(a) - ti(b) || cmp(a, b));
+    }
+    return entries.sort(cmp);
   }
 
   function entryOf(cat, name) {
     return listOf(cat).find(e => e.name === name) || null;
+  }
+
+  function defaultName(cat) {
+    if (!state.data) return null;
+    if (cat === 'item') return visible('item')[0]?.name || listOf('item')[0]?.name || null;
+    return listOf(cat)[0]?.name || null;
   }
 
   /* 정령은 속성(물·불·바람·뇌전·땅)과 등급(하급~전설)이 한눈에 보여야 한다. */
@@ -269,20 +297,30 @@
 
   /* 용병 분류는 국적·등급으로, 정령 분류는 속성으로 좁혀 볼 수 있게 한다. */
   function visible(cat) {
-    const list = listOf(cat);
-    if (cat === 'spirit') return state.element ? list.filter(e => e.element === state.element) : list;
-    if (cat !== 'mercenary' || (!state.nation && !state.tier)) return list;
-    return list.filter(e => (!state.nation || e.nation === state.nation) && (!state.tier || e.tier === state.tier));
+    let list = listOf(cat);
+    if (cat === 'spirit') list = state.element ? list.filter(e => e.element === state.element) : list;
+    else if (cat === 'mercenary' && (state.nation || state.tier)) {
+      list = list.filter(e => (!state.nation || e.nation === state.nation) && (!state.tier || e.tier === state.tier));
+    }
+    if (state.group) list = list.filter(e => e.group === state.group);
+    if (cat === 'item') {
+      if (state.itemNpc) list = list.filter(e => (state.itemNpc === '__none' ? !e.npc : e.npc === state.itemNpc));
+      if (state.itemSort === 'usage') {
+        const use = e => state.usage.get(e.name) || 0;
+        list = list.slice().sort((a, b) => use(b) - use(a) || (koreanNames ? koreanNames.compare(a.name, b.name) : a.name.localeCompare(b.name)));
+      }
+    }
+    return list;
   }
 
   function renderFilters() {
     const box = $c('craftFilters');
     if (!box || !state.data) return;
-    const build = (labelText, values, key, current) => {
+    const build = (labelText, values, key, current, keepQuery) => {
       const label = el('label');
       label.append(el('span', labelText));
       const sel = el('select');
-      const all = el('option', '전체');
+      const all = el('option', values.allLabel || '전체');
       all.value = '';
       sel.append(all);
       for (const v of values) {
@@ -293,9 +331,11 @@
       sel.value = current;
       sel.onchange = () => {
         state[key] = sel.value;
-        state.query = '';
-        const box = $c('craftSearch');
-        if (box) box.value = '';
+        if (!keepQuery) {
+          state.query = '';
+          const search = $c('craftSearch');
+          if (search) search.value = '';
+        }
         render();
       };
       label.append(sel);
@@ -309,7 +349,34 @@
       box.replaceChildren(build('속성', elems, 'element', state.element));
       return;
     }
-    const list = listOf('mercenary');
+    if (state.cat === 'item') {
+      /* 아이템 1,768종은 제작처로 좁히거나 재료로 많이 쓰는 순서로 볼 수 있게 한다. */
+      const all = listOf('item');
+      const counts = new Map();
+      for (const e of all) {
+        const key = e.npc || '__none';
+        counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      const npcs = [...counts.entries()].filter(([k]) => k !== '__none')
+        .sort((a, b) => b[1] - a[1]).slice(0, 30)
+        .map(([k, n]) => ({ value: k, label: `${k} (${n})` }));
+      const values = npcs.slice();
+      values.allLabel = '제작처 전체';
+      if (counts.has('__none')) values.push({ value: '__none', label: `제작처 미기록 (${counts.get('__none')})` });
+      box.hidden = false;
+      box.replaceChildren(
+        build('제작처', values, 'itemNpc', state.itemNpc, true),
+        build('정렬', [{ value: 'usage', label: '많이 쓰는 순' }, { value: 'name', label: '이름순' }], 'itemSort', state.itemSort, true)
+      );
+      return;
+    }
+    const list = listOf(state.cat);
+    const groups = [...new Set(list.map(e => e.group).filter(Boolean))];
+    if (state.cat !== 'mercenary' && groups.length > 1) {
+      box.hidden = false;
+      box.replaceChildren(build('묶음', groups, 'group', state.group));
+      return;
+    }
     const hasMeta = list.some(e => e.nation || e.tier);
     if (state.cat !== 'mercenary' || !hasMeta) { box.hidden = true; return; }
     box.hidden = false;
@@ -332,7 +399,8 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false');
       b.onclick = () => {
         state.cat = cat.id;
-        state.name = store.targets[cat.id] || listOf(cat.id)[0]?.name || null;
+        state.group = '';
+        state.name = store.targets[cat.id] || defaultName(cat.id);
         save(); render();
       };
       return b;
@@ -347,7 +415,7 @@
     const q = state.query.trim().toLowerCase();
     const info = $c('craftCount');
     if (label) label.textContent = state.name || '목록에서 고르기';
-    const grouped = state.cat === 'spirit' && !state.element && !q;
+    const grouped = (state.cat === 'spirit' && !state.element && !q) || (state.cat === 'item' && !q);
     results.classList.toggle('is-grouped', grouped);
     if (!q) {
       const filtered = list.slice(0, 60);
@@ -366,19 +434,47 @@
           sec.append(head, grid);
           return sec;
         }));
+      } else if (state.cat === 'item') {
+        /* 첫 화면에서 바로 쓸 수 있게, 재료로 많이 쓰이는 품목을 먼저 묶어 보여 준다. */
+        const top = filtered.slice(0, 24);
+        const rest = filtered.slice(24);
+        const sec = el('div', null, 'craft-result-group');
+        const head = el('p', null, 'craft-result-grouphead');
+        head.append(el('span', state.itemSort === 'usage' ? '재료로 많이 쓰는 품목' : '이름순 품목', 'craft-el-badge is-best'));
+        head.append(el('span', '상위 ' + top.length + '종', 'craft-result-groupcount'));
+        const grid = el('div', null, 'craft-result-grid');
+        grid.append(...top.map(entry => entryButton(entry.name)));
+        sec.append(head, grid);
+        results.replaceChildren(sec);
+        if (rest.length) {
+          const restSec = el('div', null, 'craft-result-group');
+          const restHead = el('p', null, 'craft-result-grouphead');
+          restHead.append(el('span', '그 밖의 품목', 'craft-el-badge is-best'), el('span', rest.length + '종', 'craft-result-groupcount'));
+          const restGrid = el('div', null, 'craft-result-grid');
+          restGrid.append(...rest.map(entry => entryButton(entry.name)));
+          restSec.append(restHead, restGrid);
+          results.append(restSec);
+        }
       } else {
         results.replaceChildren(...filtered.map(entry => entryButton(entry.name)));
       }
-      if (info) info.textContent = state.cat === 'spirit' && !state.element ? `${list.length}종 · 5속성` : `${list.length}종`;
+      if (info) {
+        if (state.cat === 'spirit' && !state.element) info.textContent = `${list.length}종 · 5속성`;
+        else if (state.cat === 'item') info.textContent = `${list.length}종 · ${state.itemSort === 'usage' ? '재료 사용 많은 순' : '이름순'}`;
+        else info.textContent = `${list.length}종`;
+      }
       return;
     }
-    // 현재 분류 → 다른 분류 순으로 찾는다(이름만 입력해도 찾히게).
-    const local = list.filter(e => e.name.toLowerCase().includes(q)).slice(0, 40);
+    // 현재 분류 → 다른 분류 순으로 찾는다(이름만 입력해도 찾히게). 띄어쓰기는 무시하고 찾는다.
+    const loose = s => s.toLowerCase().replace(/\s+/g, '');
+    const nq = loose(state.query);
+    const match = s => s.toLowerCase().includes(q) || loose(s).includes(nq);
+    const local = list.filter(e => match(e.name)).slice(0, 40);
     let hits = local.map(entry => ({ name: entry.name, cat: state.cat, same: true }));
     if (hits.length < 12) {
       for (const cat of state.data.categories) {
         if (cat.id === state.cat) continue;
-        const found = listOf(cat.id).filter(e => e.name.toLowerCase().includes(q)).slice(0, 8);
+        const found = listOf(cat.id).filter(e => match(e.name)).slice(0, 8);
         for (const f of found) hits.push({ name: f.name, cat: cat.id, same: false });
       }
     }
@@ -421,6 +517,13 @@
         box.append(...badges);
         row.append(box);
       }
+    } else if (cat === 'item') {
+      const used = state.usage.get(name) || 0;
+      if (used > 1) row.append(el('small', used + '곳 사용', 'craft-cat-tag is-use'));
+    } else {
+      const entry = entryOf(cat, name);
+      const tag = entry?.group || (entry?.tier ? [entry.nation, entry.tier].filter(Boolean).join(' · ') : '');
+      if (tag && !name.startsWith(tag)) row.append(el('small', tag, 'craft-cat-tag'));
     }
     if (name === state.name && cat === state.cat) row.setAttribute('aria-current', 'true');
     row.onclick = () => pick(name, cat);
@@ -428,7 +531,7 @@
   }
 
   function pick(name, cat = state.cat) {
-    if (cat !== state.cat) { state.cat = cat; }
+    if (cat !== state.cat) { state.cat = cat; state.group = ''; }
     state.name = name;
     store.targets[state.cat] = name;
     save();
@@ -484,7 +587,7 @@
     if (entry.weapon) line('무기', entry.weapon);
     if (entry.recommend) line('추천 스텟', entry.recommend);
     if (entry.note) line('참고', entry.note);
-    if (state.cat === 'spirit' || state.cat === 'riding' || state.cat === 'formation' || state.cat === 'enhancement') {
+    if (state.cat === 'spirit' || state.cat === 'riding' || state.cat === 'formation' || state.cat === 'enhancement' || state.cat === 'constellation') {
       if (obtain.childElementCount) wrap.append(obtain);
       return wrap;
     }
@@ -522,6 +625,148 @@
     return wrap;
   }
 
+  /* ---------- 재료 이름 클릭: 계산기 항목이면 정보 팝업, 일반 품목이면 도감 팝업 ---------- */
+  function entryIndexFor(name) {
+    if (!state.entryIndex) return null;
+    const raw = String(name || '').trim();
+    const variants = [raw, raw.replace(/\s*\(\+\d+\)$/, ''), raw.replace(/\s*\+\d+$/, '')];
+    for (const v of variants) {
+      const hit = state.entryIndex.get(v);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function openMatInfo(name) {
+    const hit = entryIndexFor(name);
+    if (hit) { openEntryInfo(hit.entry, hit.cat); return; }
+    if (typeof window.openItemUsage === 'function') window.openItemUsage(name);
+    else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
+  }
+
+  function openEntryInfo(entry, cat) {
+    const dlg = $c('craftInfoDialog');
+    if (!dlg || !entry) return;
+    const catLabel = state.data?.categories.find(c => c.id === cat)?.label || '';
+    $c('craftInfoTitle').textContent = entry.name;
+    $c('craftInfoGround').textContent = [catLabel, entry.group].filter(Boolean).join(' · ');
+    const img = $c('craftInfoImg');
+    const src = entry.img || iconUrlOf(entry.name);
+    img.hidden = !src;
+    if (src) { img.src = src; img.onerror = () => { img.hidden = true; }; }
+    else img.removeAttribute('src');
+
+    const box = $c('craftInfoContent');
+    const frag = document.createDocumentFragment();
+    const chips = el('div', null, 'craft-chips');
+    if (entry.element || entry.tier) chips.append(...spiritBadges(entry));
+    const tierText = [entry.nation, entry.tier].filter(Boolean).join(' · ');
+    if (tierText) chips.append(el('span', tierText, 'craft-chip'));
+    if (entry.cond) chips.append(el('span', entry.cond, 'craft-chip soft'));
+    if (chips.childElementCount) frag.append(chips);
+
+    const meta = el('dl', null, 'craft-meta');
+    const addMeta = (k, v) => { if (!v) return; meta.append(el('dt', k), el('dd', String(v))); };
+    addMeta(cat === 'spirit' ? '승급 장소' : cat === 'mercenary' ? (entry.tier === '용병' ? '고용 장소' : '전직 장소') : '제작 장소',
+      [entry.npc, entry.place].filter(Boolean).join(' · '));
+    if ((entry.promotions || []).length) addMeta(cat === 'mercenary' ? (entry.tier === '용병' ? '전직 대상' : '선행 용병') : '선행 단계', entry.promotions.join(' · '));
+    addMeta('효과', entry.effect);
+    addMeta('무기', entry.weapon);
+    addMeta('추천 스텟', entry.recommend);
+    addMeta('수수료', entry.fee != null ? won(entry.fee) : null);
+    if (meta.childElementCount) frag.append(meta);
+
+    const st = entry.stats;
+    if (st) {
+      frag.append(el('h4', '기본 능력치', 'craft-info-h'));
+      const grid = el('div', null, 'craft-stats');
+      for (const [label, value] of [['힘', st['힘']], ['민첩', st['민첩']], ['생명', st['생명']], ['지력', st['지력']],
+        ['타격저항', pct(st['타저'])], ['마법저항', pct(st['마저'])],
+        ['속성', entry.element ? entry.element + '속성' : '—'], ['속성값', entry.elementValue != null ? entry.elementValue : '—']]) {
+        const tile = el('div', null, 'craft-stat');
+        tile.append(el('span', label), el('strong', value == null || value === '' ? '—' : String(value)));
+        grid.append(tile);
+      }
+      frag.append(grid);
+    }
+
+    if ((entry.skills || []).length) {
+      frag.append(el('h4', '보유 스킬 · ' + entry.skills.length + '개', 'craft-info-h'));
+      const list = el('div', null, 'craft-skills');
+      for (const sk of entry.skills) {
+        const det = el('details', null, 'craft-skill');
+        const sum = el('summary');
+        sum.append(el('span', sk.kind || '고유', 'craft-skill-kind'));
+        sum.append(el('span', sk.name, 'craft-skill-name'));
+        if (sk.mp) sum.append(el('span', sk.mp + (String(sk.mp).includes('mp') ? '' : ' mp'), 'craft-skill-mp'));
+        det.append(sum);
+        const body = el('div', null, 'craft-skill-body');
+        for (const [k, v] of [['기능', sk.fn], ['공식', sk.formula], ['설명', sk.desc], ['영향', sk.effect], ['범위', sk.range], ['무기', sk.weapon]]) {
+          if (!v) continue;
+          const p = el('p'); p.append(el('b', k), document.createTextNode(v)); body.append(p);
+        }
+        if (body.childElementCount) det.append(body);
+        list.append(det);
+      }
+      frag.append(list);
+    }
+
+    const mats = entry.mats || [];
+    if (mats.length) {
+      frag.append(el('h4', '필요 재료 · ' + mats.length + '종', 'craft-info-h'));
+      const table = el('div', null, 'craft-info-mats');
+      let total = 0, missing = 0;
+      const levelOnly = new Set(entry.levelOnly || []);
+      for (const [mn, mqRaw] of mats) {
+        const mq = Number(mqRaw) || 1;
+        const isLevel = levelOnly.has(mn);
+        const rec = recipeOf(mn);
+        const unit = isLevel ? 0 : (rec ? resolveUnit(mn).unit : priceInfo(mn).price);
+        const row = el('div', null, 'craft-info-mat');
+        row.append(iconTile(mn, 'sm'));
+        const idBox = el('div', null, 'craft-info-mat-id');
+        const nm = el('button', mn, 'craft-mat-name');
+        nm.type = 'button';
+        nm.onclick = () => openMatInfo(mn);
+        idBox.append(nm, el('small', isLevel ? '레벨링 전직(비용 없음)' : '×' + mq, 'craft-mat-sub'));
+        row.append(idBox);
+        if (unit == null) { row.append(el('span', '단가 미확인', 'craft-src warn')); missing++; }
+        else {
+          const cost = unit * mq;
+          total += cost;
+          row.append(el('span', won(cost), 'craft-info-mat-cost'));
+        }
+        table.append(row);
+      }
+      frag.append(table);
+      const fee = num(entry.fee) || 0;
+      const sum = el('p', '재료비 ' + big(total) + (missing ? ` (${missing}종 단가 미확인)` : '') + ' · 수수료 ' + (num(entry.fee) == null ? '—' : big(fee)) + ' · 예상 ' + big(total + fee) + '냥', 'craft-info-sum');
+      frag.append(sum);
+    }
+    if (entry.note) frag.append(el('p', entry.note, 'craft-note'));
+    box.replaceChildren(frag);
+
+    const openBtn = $c('craftInfoOpen');
+    if (openBtn) {
+      openBtn.hidden = false;
+      openBtn.textContent = '계산기에서 열기';
+      openBtn.onclick = () => {
+        dlg.close();
+        state.cat = cat;
+        state.group = '';
+        state.name = entry.name;
+        store.targets[cat] = entry.name;
+        save();
+        render();
+        const sec = document.getElementById('craft');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    }
+    if (!dlg.open) dlg.showModal();
+    const scroller = dlg.querySelector('.usage-scroll');
+    if (scroller) scroller.scrollTop = 0;
+  }
+
   function renderItemCard(entry) {
     const card = el('div', null, 'craft-card');
     const head = el('div', null, 'craft-card-head');
@@ -538,6 +783,7 @@
       const what = [entry.nation, entry.tier].filter(Boolean).join(' · ');
       chips.append(el('span', what, 'craft-chip'));
     } else chips.append(el('span', catLabel, 'craft-chip'));
+    if (entry.group) chips.append(el('span', entry.group, 'craft-chip soft'));
     if (state.cat !== 'spirit' && entry.element) chips.append(el('span', entry.element + '속성', 'craft-chip soft'));
     if (entry.cond) chips.append(el('span', entry.cond, 'craft-chip soft'));
     if (entry.confirmed === false) chips.append(el('span', '도감 자료(미확인)', 'craft-chip warn'));
@@ -562,6 +808,7 @@
     if (entry.tier) addMeta('자료', (state.cat === 'spirit' ? '거타 용병 도감(정령) · 거상짱 정령 자료 · ' : '거타 용병 도감 · 거상짱 용병·스킬 자료 · ') + String(state.data.builtAt || '').slice(0, 10));
     else if (catInfo?.src && entry.origin !== 'geota') addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));
     if (entry.cond) addMeta('조건', entry.cond);
+    if (entry.effect) addMeta('효과', entry.effect);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));
     if (meta.childElementCount) card.append(meta);
     if (entry.stats || (entry.skills || []).length) card.append(mercBlock(entry));
@@ -593,10 +840,7 @@
     const idBox = el('div', null, 'craft-mat-id');
     const nameBtn = el('button', name, 'craft-mat-name');
     nameBtn.type = 'button';
-    nameBtn.onclick = () => {
-      if (typeof window.openItemUsage === 'function') window.openItemUsage(name);
-      else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
-    };
+    nameBtn.onclick = () => openMatInfo(name);
     idBox.append(nameBtn);
     if (opts?.flat) {
       const parts = [qty + '개', '1개 ' + (unit == null ? '미확인' : won(unit))];
@@ -850,7 +1094,21 @@
     renderPicker();
     const body = $c('craftBody');
     if (!body) return;
-    if (state.cat === 'constellation') { body.replaceChildren(renderConstellation()); return; }
+    if (state.cat === 'constellation') {
+      /* 별자리는 소켓 제작 계산 + 성흔 강화 계산을 함께 보여 준다. */
+      const entry = visible('constellation').find(e => e.name === state.name) || visible('constellation')[0];
+      const frag = document.createDocumentFragment();
+      if (entry) {
+        state.name = entry.name;
+        const mats = entry.mats?.length ? renderMats(entry) : null;
+        frag.append(renderItemCard(entry));
+        if (mats) frag.append(renderSummary(entry, mats.total, mats.missing, mats.missingNames), mats.node);
+      }
+      frag.append(el('h3', '성흔 강화 계산', 'craft-subhead'));
+      frag.append(renderConstellation());
+      body.replaceChildren(frag);
+      return;
+    }
     const entry = visible(state.cat).find(e => e.name === state.name) || visible(state.cat)[0] || listOf(state.cat)[0];
     if (!entry) { body.replaceChildren(el('p', '이 분류에는 아직 자료가 없어요.', 'craft-empty')); return; }
     state.name = entry.name;
@@ -876,17 +1134,23 @@
       ev.preventDefault();
       const list = listOf(state.cat);
       const q = state.query.trim().toLowerCase();
-      const hit = (q ? list.filter(e => e.name.toLowerCase().includes(q)) : list)[0];
+      const loose = s => s.toLowerCase().replace(/\s+/g, '');
+      const match = s => s.toLowerCase().includes(q) || loose(s).includes(loose(q));
+      const hit = (q ? list.filter(e => match(e.name)) : list)[0];
       if (hit) { pick(hit.name); search.value = ''; state.query = ''; }
       else if (q) {
         for (const cat of state.data?.categories || []) {
           if (cat.id === state.cat) continue;
-          const found = listOf(cat.id).find(e => e.name.toLowerCase().includes(q));
+          const found = listOf(cat.id).find(e => match(e.name));
           if (found) { pick(found.name, cat.id); search.value = ''; state.query = ''; break; }
         }
       }
     });
   }
+
+  const infoDialog = $c('craftInfoDialog');
+  const infoClose = $c('craftInfoClose');
+  if (infoClose && infoDialog) infoClose.onclick = () => infoDialog.close();
 
   document.addEventListener('gersang:view', ev => {
     if (ev.detail === 'craft') ensureData().catch(() => { });
