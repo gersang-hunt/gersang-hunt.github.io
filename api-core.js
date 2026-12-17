@@ -41785,9 +41785,11 @@ function soloGroup(name){
   formation:[[hit.name,1]],air:0,items:[...items.values()],missing:rows.length?[]:[hit.name],at:null,source:'rates'};
 }
 // 이름 검색용 키: 속성 꼬리표를 떼고 비교해 '탄투라카(雷)'·'탄투라카' 모두 찾히게 한다.
-function searchKey(s){return norm(s).replace(/\([風火水雷土木豊武豊]\)$/,'');}
+const EVENT_PREFIX=/^(\[[^\]]*\])+/;
+function plainName(s){return norm(s).replace(EVENT_PREFIX,'');}
+function searchKey(s){return plainName(s).replace(/\((?:[風火水雷土木豊武地])\)$/,'');}
 function nameHit(name,q,key){
- const n=norm(name);
+ const n=plainName(name);
  return n.includes(q)||(key&&searchKey(name).includes(key));
 }
 const fallbackCatalog=bundledGroups.map(g=>({...g,element:elements[g.elementType]||'미확인'}));
@@ -41880,10 +41882,10 @@ const worker = {async fetch(request){
   if(path==='/api/item-usage')return itemUsageResponse(url.searchParams.get('name')||'');
   if(path==='/api/item-index')return Response.json(dropIndex(),{headers:{'cache-control':'public, max-age=300'}});
   if(path==='/api/search'){
-   const q=norm(url.searchParams.get('q')||'');
+   const q=plainName(url.searchParams.get('q')||'');
    if(!q)return Response.json([]);
    const key=searchKey(url.searchParams.get('q')||'');
-   const priority=name=>norm(name)===q||searchKey(name)===key?0:norm(name).startsWith(q)||searchKey(name).startsWith(key)?1:2;
+   const priority=name=>plainName(name)===q||searchKey(name)===key?0:plainName(name).startsWith(q)||searchKey(name).startsWith(key)?1:2;
    const groups=await list(),out=[],seen=new Set();
    const push=row=>{if(seen.has(row.id))return;seen.add(row.id);out.push(row);};
    for(const g of groups){

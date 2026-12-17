@@ -237,6 +237,7 @@
  }
  function paint(data) {
   if(data.monster && !(data.rows||[]).length && !data.equipment && !data.recipe){
+   $('usagePrices').hidden=true;
    content.replaceChildren(monsterPanel(data.monster),
     element('p','몬스터 이름으로 찾았어요. 품목 이름을 누르면 사용처와 시세를 볼 수 있습니다.','usage-note'));
    return;
