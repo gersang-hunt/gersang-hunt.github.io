@@ -71,18 +71,30 @@
     return { shop, market, snap: !!snap, live, id };
   }
 
-  /* ---------- 아이템 아이콘: 도감(item-usage.js)과 같은 자료 ---------- */
+  /* ---------- 아이템 아이콘: 도감(item-usage.js)과 같은 자료 ----------
+     V0.52: 정확한 이름을 먼저 찾고, 앞 단어 떼기는 마지막 fallback으로만 쓴다.
+     ('각성 증장천왕'에서 '각성 '을 먼저 떼어 일반 증장천왕 이미지가 나오던 문제) */
+  const ICON_KEEP_PREFIX = /^(각성|각성된|무신의|선조의|개량된|어린|상급|중급|하급|최상급|전설|신수|신수부|고대|강화된|세공된|진|眞|무신)$/;
   function iconUrlOf(name) {
     if (typeof itemImages === 'undefined' || !itemImages) return null;
-    const raw = String(name || '');
-    const bases = [
-      raw.replace(/^<[^>]+>\s*/, '').replace(/^\S+\s+(?=\S)/, ''),
-      raw.replace(/^<[^>]+>\s*/, ''),
-      raw.replace(/\(거래불가\)$/, ''),
-      raw
+    const raw = String(name || '').trim();
+    if (!raw) return null;
+    const noTag = raw.replace(/^<[^>]+>\s*/, '');
+    const exact = [
+      raw,
+      noTag,
+      noTag.replace(/\(거래불가\)$/, '').replace(/-거래불가$/, '').replace(/\(거불\)$/, '')
     ];
-    for (const base of bases) {
+    for (const base of exact) {
       const key = typeof canon === 'function' ? canon(base) : base;
+      const url = itemImages.get(key);
+      if (url) return url;
+    }
+    // 마지막 fallback: 구분 키워드가 앞에 붙은 이름이면 떼지 않는다.
+    const words = noTag.split(/\s+/).filter(Boolean);
+    if (words.length > 1 && !ICON_KEEP_PREFIX.test(words[0])) {
+      const rest = words.slice(1).join(' ');
+      const key = typeof canon === 'function' ? canon(rest) : rest;
       const url = itemImages.get(key);
       if (url) return url;
     }
@@ -402,18 +414,22 @@
       p.append(el('b', k), document.createTextNode(v));
       obtain.append(p);
     };
-    const label = entry.tier === '용병' ? '고용 장소' : '전직 장소';
+    const label = entry.tier === '용병' ? '고용 장소' : (state.cat === 'spirit' ? '승급 장소' : '전직 장소');
     line(label, [entry.npc, entry.place].filter(Boolean).join(' · '));
     line('조건', entry.cond);
     if ((entry.promotions || []).length) {
       line(entry.tier === '용병' ? '전직 대상' : '선행 용병', entry.promotions.join(' · ') + ((entry.altPrior || []).length ? ' 중 1종' : ''));
     }
     const itemMats = (entry.mats || []).filter(([n]) => !(entry.levelOnly || []).includes(n));
-    if (itemMats.length) line('전직 재료', itemMats.map(([n, q]) => `${n} ×${q}`).join(' · '));
+    if (itemMats.length) line(state.cat === 'spirit' ? '승급 재료' : '전직 재료', itemMats.map(([n, q]) => `${n} ×${q}`).join(' · '));
+    if (entry.effect) line('효과', entry.effect);
     if (entry.weapon) line('무기', entry.weapon);
     if (entry.recommend) line('추천 스텟', entry.recommend);
     if (entry.note) line('참고', entry.note);
-    if (obtain.childElementCount) wrap.append(obtain);
+    if (state.cat === 'spirit' || state.cat === 'riding' || state.cat === 'formation' || state.cat === 'enhancement') {
+      if (obtain.childElementCount) wrap.append(obtain);
+      return wrap;
+    }
 
     const skillHead = el('div', null, 'craft-merc-head');
     skillHead.append(el('h4', '스킬'));
@@ -483,7 +499,7 @@
     addMeta('제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
     if (entry.origin === 'geota') addMeta('자료', '거타 용병 계산기');
     const catInfo = state.data.categories.find(c => c.id === state.cat);
-    if (entry.tier) addMeta('자료', '거타 용병 도감 · 거상짱 용병·스킬 자료 · ' + String(state.data.builtAt || '').slice(0, 10));
+    if (entry.tier) addMeta('자료', (state.cat === 'spirit' ? '거타 용병 도감(정령) · 거상짱 정령 자료 · ' : '거타 용병 도감 · 거상짱 용병·스킬 자료 · ') + String(state.data.builtAt || '').slice(0, 10));
     else if (catInfo?.src && entry.origin !== 'geota') addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));
     if (entry.cond) addMeta('조건', entry.cond);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));

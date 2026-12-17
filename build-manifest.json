@@ -1,6 +1,6 @@
 {
-  "version": "0.51.0",
-  "generatedAt": "2026-12-16T17:46:37Z",
+  "version": "0.52.0",
+  "generatedAt": "2026-12-17T00:24:52Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
@@ -41,18 +41,18 @@
       "item": 0,
       "enhancement": 1,
       "formation": 11,
-      "spirit": 5,
+      "spirit": 25,
       "riding": 14,
       "constellation": 0
     },
     "items": 1768,
     "constellationLevels": 11,
-    "source": "gerniverse.app 도감·제작 계산기 + geota.co.kr 용병·아이템 제작 계산기"
+    "source": "gerniverse.app 도감·제작 계산기 + geota.co.kr 용병·아이템 제작 계산기 + geota 정령 도감·gersangjjang 정령 자료"
   },
   "priceSnapshot": {
     "updatedAt": "2026-12-16T17:33:59Z",
     "yukeuijeonItems": 27,
     "yukeuijeonSource": "https://geota.co.kr/gersang/yukeuijeon/2"
   },
-  "iconEntries": 12726
+  "iconEntries": 12837
 }

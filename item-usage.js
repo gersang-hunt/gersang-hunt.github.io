@@ -105,7 +105,14 @@
 
  function itemChip(name,note) {
   const chip=element('button',null,'item-chip');chip.type='button';
-  const icon=itemImages.get(canon(name.replace(/^<[^>]+>\s*/,'').replace(/^\S+\s+(?=\S)/,'')))||itemImages.get(canon(name));
+  // V0.52: 정확한 이름 우선, 앞 단어 떼기는 구분 키워드가 없을 때만 fallback
+  const noTag=name.replace(/^<[^>]+>\s*/,'');
+  let icon=itemImages.get(canon(noTag))||itemImages.get(canon(name));
+  if(!icon){
+   const words=noTag.split(/\s+/).filter(Boolean);
+   if(words.length>1&&!/^(각성|각성된|무신의|선조의|개량된|어린|상급|중급|하급|최상급|전설|신수|신수부|고대|강화된|세공된|진|眞|무신)$/.test(words[0]))
+    icon=itemImages.get(canon(words.slice(1).join(' ')));
+  }
   if(icon)chip.append(image(icon));
   chip.append(element('span',name));
   if(note)chip.append(element('small',note));
