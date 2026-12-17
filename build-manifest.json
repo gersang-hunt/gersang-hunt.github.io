@@ -1,6 +1,6 @@
 {
-  "version": "0.56.0",
-  "generatedAt": "2026-12-17T04:13:52Z",
+  "version": "0.57.0",
+  "generatedAt": "2026-12-17T05:17:00Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -28,7 +28,7 @@
     "style.css",
     "views.js"
   ],
-  "craftRecipes": 1770,
+  "craftRecipes": 1774,
   "craftReverseLinks": 5806,
   "monsterDrops": {
     "items": 1648,
@@ -39,14 +39,14 @@
   "craft": {
     "categories": {
       "mercenary": 155,
-      "item": 0,
+      "item": 1774,
       "enhancement": 283,
       "formation": 51,
       "spirit": 25,
       "riding": 19,
       "constellation": 5
     },
-    "items": 1770,
+    "items": 1774,
     "constellationLevels": 11,
     "source": "거니버스·거타 + 거상짱(전설장수·각성·개조 전용템, 진법·진형, 탈것, 별자리) + 지플릭스(진법표·승마술)"
   },
@@ -57,11 +57,21 @@
     "craftMaterialLookup": {
       "at": "2026-12-17T00:24:52Z",
       "items": 10
+    },
+    "sealLookup": {
+      "at": "2026-12-17T05:17:00Z",
+      "items": 4,
+      "source": "https://geota.co.kr/gersang/yukeuijeon/2"
     }
   },
   "iconEntries": 12837,
   "monsterGroups": {
     "geotaGroups": 781,
     "soloMonsters": 267
+  },
+  "monsterNameTags": "V0.57: 속성별 몬스터 이름에 (火)/(水)/(風)/(雷) 표기 — 탄투라카·잠식귀·암무귀·이랑진군·진묘수·나바타카바차·원한신·절망신·원망신·강화된 암흑 명왕 4종 등",
+  "soloDropMerge": {
+    "groups": 59,
+    "items": 9
   }
 }

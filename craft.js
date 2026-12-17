@@ -806,6 +806,9 @@
     const meta = el('dl', null, 'craft-meta');
     const addMeta = (k, v) => { if (!v) return; meta.append(el('dt', k), el('dd', v)); };
     addMeta(state.cat === 'spirit' ? '승급 장소' : '제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
+    if (entry.labor) addMeta('노동력', Number(entry.labor).toLocaleString('ko-KR'));
+    if (entry.facility) addMeta('제작 방식', entry.facility + ' 제작');
+    if (entry.tools && entry.tools.length) addMeta('필요 도구', toolLabel(entry.tools));
     if (entry.origin === 'geota' && !entry.tier) addMeta('자료', '거타 용병 계산기');
     const catInfo = state.data.categories.find(c => c.id === state.cat);
     if (entry.tier) addMeta('자료', (state.cat === 'spirit' ? '거타 용병 도감(정령) · 거상짱 정령 자료 · ' : '거타 용병 도감 · 거상짱 용병·스킬 자료 · ') + String(state.data.builtAt || '').slice(0, 10));
@@ -953,6 +956,14 @@
     return { row, cost: st.off || unit == null ? null : unit * qty };
   }
 
+  function toolLabel(tools) {
+    return (tools || []).map(t => {
+      const name = Array.isArray(t) ? t[0] : (t && t.name) || '';
+      const qty = Array.isArray(t) ? Number(t[1]) || 1 : Number(t && t.qty) || 1;
+      return name + (qty > 1 ? ' ×' + qty : '');
+    }).filter(Boolean).join(' · ');
+  }
+
   function renderMats(entry) {
     const wrap = el('div', null, 'craft-mats');
     const head = el('div', null, 'craft-mats-head');
@@ -969,6 +980,12 @@
 
     const known = entry.qtyKnown !== false;
     if (!known) wrap.append(el('p', entry.note || '재료 수량은 직접 입력이에요.', 'craft-note'));
+    /* 생산시설 제작은 노동력과 도구가 따로 든다. 도구는 반복 사용이라 재료비에 넣지 않는다. */
+    const craftNotes = [];
+    if (entry.facility) craftNotes.push(entry.facility + ' 제작');
+    if (entry.labor) craftNotes.push('노동력 ' + Number(entry.labor).toLocaleString('ko-KR'));
+    if (entry.tools && entry.tools.length) craftNotes.push('도구 ' + toolLabel(entry.tools));
+    if (craftNotes.length) wrap.append(el('p', craftNotes.join(' · ') + ' (도구는 재료비에 넣지 않습니다)', 'craft-note'));
 
     const list = el('div', null, 'craft-mat-list');
     let total = 0, missing = 0;

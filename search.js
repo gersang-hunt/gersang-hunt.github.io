@@ -67,7 +67,10 @@ async function loadGroup(id,name,view='hunt'){
  field.status.textContent='편성·드랍·주작 시세 조회 중…';
  try{
   const ext=document.documentElement.dataset.jujakPrices;
-  const targetName=name||imported.find(x=>x.id===id)?.name;
+  const targetRaw=name||imported.find(x=>x.id===id)?.name;
+  // V0.57: 편성 이름에 붙은 속성 꼬리표(火/水/風/雷…)는 화면 표기용이다. 거타 편성 이름에는 없으므로
+  // PC 확장 프로그램(jujak-prices)에는 원래 이름으로 조회를 요청한다.
+  const targetName=targetRaw&&String(targetRaw).replace(/\([風火水雷土木豊武]\)$/,'');
   const direct=ext && targetName && window.chrome?.runtime?.sendMessage
    ? chrome.runtime.sendMessage(ext,{type:'price',id,name:targetName}).catch(e=>({error:e.message})) : null;
   const resp=await fetch('/api/group?id='+id,{cache:'no-store'});let g=await resp.json();if(sequence!==field.sequence)return;

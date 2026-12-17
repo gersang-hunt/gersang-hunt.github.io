@@ -28,7 +28,8 @@ function integrate(g){
   if(it.unavailable)item[3]='x';
   else if(/반지|가락지|지환/.test(it.name)&&!/제조서|거래불가|깨진|상자|조각|금강석가락지/.test(it.name))item[3]='r';
   if(modes.has(k))DATA.defaults[item[0]]=modes.get(k);
-  return [id,it.profile.map(([w,c,m])=>[w,c,m]),'',[],it.profile.length===0,it.monsterNames];
+  // V0.57: profile[3]은 '(솔로사냥)' 확률 행 표시(1). 화면에서 표기를 붙이려면 그대로 넘긴다.
+  return [id,it.profile.map(([w,c,m,solo])=>[w,c,m,solo]),'',[],it.profile.length===0,it.monsterNames];
  });
  const rec=[label,g.element,g.air,rows];
  if(old)Object.assign(old,rec);else DATA.places.push(rec);

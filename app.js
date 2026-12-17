@@ -118,7 +118,9 @@ function details(place, conditions) {
     const exactQuantity=quantity;
     if(!conditions.exact && $('round').value==='round' && quantity/hours>=1)quantity=Math.round(quantity/hours)*hours;
     const income = unavailable || price==null ? 0 : quantity*price;
-    return {id,name,profile,rolls,packTrials,monsterNames,shop,auction,unknown,exactQuantity,shopDefault:zeroUses && method==='a',preset,edit,applied,price,ring,high,quantity,log,income,unavailable};
+    // V0.57: '(솔로사냥)' 표기는 같은 품목의 솔로사냥 확률 행이다(profile[3]=1).
+    const soloOdds = profile.some(entry => entry[3] === 1);
+    return {id,name,profile,rolls,packTrials,monsterNames,shop,auction,unknown,exactQuantity,shopDefault:zeroUses && method==='a',preset,edit,applied,price,ring,high,quantity,log,income,unavailable,soloOdds};
   });
   const totals = {total:0,regular:0,highLog:0,ringLog:0,pending:0,s:0,m:0,w:0,u:0};
   for(const row of rows) {
@@ -263,7 +265,7 @@ function showDropRows(result,c,rebuild) {
     applied.className='applied '+row.applied;
     applied.textContent=row.unavailable?'거래불가':row.price==null?'보류':currency.format(row.price);
     tr.querySelector('.income').textContent=c.invalid||row.unavailable?'—':row.unknown?'미산정':row.price==null?'보류':money(row.income);
-    tr.querySelector('.type').textContent=[row.ring?'레어 반지':row.high?'고가':row.unavailable?'거래불가':'',row.shopDefault&&!row.unavailable?'국내 사용처 0건 · 기본 상재':''].filter(Boolean).join(' · ');
+    tr.querySelector('.type').textContent=[row.ring?'레어 반지':row.high?'고가':row.unavailable?'거래불가':'',row.shopDefault&&!row.unavailable?'국내 사용처 0건 · 기본 상재':'',row.soloOdds?'솔로사냥 확률':''].filter(Boolean).join(' · ');
     const odds=tr.querySelector('.dropOdds');
     odds.textContent=row.high && !c.invalid && row.quantity>0 ? percentage(-Math.expm1(row.log))+' · 평균 '+quantities.format(c.hours/row.exactQuantity)+'시간/개' : '';
     tr.classList.toggle('high',row.high);
