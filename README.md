@@ -4,10 +4,21 @@
 
 주작 서버 사냥터 기대 매출·드랍 확률을 비교하는 정적 웹앱입니다.
 
-- 빌드: V0.55 (2026-12-17 갱신, build-manifest.json 참조)
+- 빌드: V0.56 (2026-12-17 갱신, build-manifest.json 참조)
 - 구성: `index.html` + JS/CSS/데이터 파일 일체, 추가 서버 없이 동작
 - 갱신: 새 빌드 파일을 이 저장소 `main` 브랜치에 푸시하면 Pages가 자동 재배포
 - 화면: 예상수익 · 드랍 품목 · 아이템 도감 · 드랍템 사냥터 찾기 · 사냥터 순위 · 모의 사냥 · 실측 기록 · 설정
+
+## 드랍 품목 사용처 판정 (V0.56)
+
+- 드랍 표의 기본 판매 방식은 **국내 사용처가 있으면 육의전, 없으면 기본 상재**입니다(`app.js` `zeroUses`).
+- V0.55까지는 이 판정을 `drop-sources.js`의 정적 `confirmedUseKeys`(9,636키)만 보고 했습니다. 새 레시피·사용처가 늘어도 목록을 다시 만들지 않아 **760개 품목이 실제 사용처가 있는데도 ‘국내 사용처 0건’으로 오판**됐습니다.
+- V0.56부터는 두 겹으로 판정합니다.
+  1. `api-core.js` `hasDomesticUse(name)` — 실제 사용처 자료(`usageCatalog.materials`의 국내 행, `storedUses`, `usageExamples`, `craftRecipes` 역방향, `derivedUses`(주술 접두·교환권·제조서), 기본 품목 상속)로 `collectUses`를 돌린 결과를 그대로 씁니다. 결과는 이름별로 캐시합니다.
+  2. `drop-sources.js`의 `confirmedUseKeys` — 같은 규칙으로 다시 만든 정적 목록. API 코어가 늦게 로드되는 첫 화면에서도 같은 답이 나오게 합니다.
+- 해외 전용 사용처(`foreign`)는 지금처럼 **국내 사용처로 세지 않습니다**(`collectUses`가 `references`로 분리).
+- `(솔로사냥)` 표기 품목은 `variantBase`가 기본 품목으로 접어 사용처·제작 레시피·주술 접두까지 이어받습니다.
+- 전수 점검표: `notes/v056-uses-audit.md`.
 
 ## 몬스터 등록 구조 (V0.55)
 

@@ -1,7 +1,7 @@
 {
-  "version": "0.55.0",
-  "generatedAt": "2026-12-17T03:40:41Z",
-  "confirmedUseKeys": 8940,
+  "version": "0.56.0",
+  "generatedAt": "2026-12-17T04:13:52Z",
+  "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
     "api-loader.js",
@@ -28,8 +28,8 @@
     "style.css",
     "views.js"
   ],
-  "craftRecipes": 1768,
-  "craftReverseLinks": 5555,
+  "craftRecipes": 1770,
+  "craftReverseLinks": 5806,
   "monsterDrops": {
     "items": 1648,
     "monsters": 799,
@@ -46,7 +46,7 @@
       "riding": 19,
       "constellation": 5
     },
-    "items": 1768,
+    "items": 1770,
     "constellationLevels": 11,
     "source": "거니버스·거타 + 거상짱(전설장수·각성·개조 전용템, 진법·진형, 탈것, 별자리) + 지플릭스(진법표·승마술)"
   },

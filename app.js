@@ -96,7 +96,8 @@ function details(place, conditions) {
     const market = edit.ignore ? null : auction;
     const preset = DATA.defaults[name] || (place.rankPrices && modes.get(canon(name))) || previousLabels[fixed] || 'a';
     const method = edit.mode || preset;
-    const zeroUses=!confirmedUseKeys.has(useKey(name));
+    // 정적 목록(drop-sources.js)이 뒤처져도 실제 사용처 자료로 다시 확인한다(V0.56).
+    const zeroUses=!confirmedUseKeys.has(useKey(name)) && !(window.__gersangHasDomesticUse && window.__gersangHasDomesticUse(name));
     const auctionWins = !zeroUses && market!=null && (shop==null || (premium===0 ? market>shop : market*100>=shop*(100+premium)));
     const applied = method==='a' ? (auctionWins ? 'm':'s') : method;
     const price = applied==='u' ? edit.u : applied==='m' ? market : applied==='w' ? (edit.w ?? shop) : shop;
