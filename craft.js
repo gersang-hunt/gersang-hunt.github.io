@@ -33,7 +33,7 @@
   try { store = Object.assign(store, JSON.parse(localStorage.getItem(LS_KEY) || '{}')); } catch { }
   const save = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch { } };
 
-  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '', nation: '', tier: '' };
+  const state = { data: null, loading: null, recipes: new Map(), cat: 'mercenary', name: null, query: '', open: '', nation: '', tier: '', element: '' };
 
   /* ---------- 시세: 아이템 도감(item-usage.js)과 같은 경로 ----------
      사용자 입력 > 확장프로그램 라이브 시세 > prices-latest.json 육의전 > DATA.items 육의전 > 상재가 */
@@ -246,9 +246,10 @@
     return listOf(cat).find(e => e.name === name) || null;
   }
 
-  /* 용병 분류는 국적·등급으로 좁혀 볼 수 있게 한다. */
+  /* 용병 분류는 국적·등급으로, 정령 분류는 속성으로 좁혀 볼 수 있게 한다. */
   function visible(cat) {
     const list = listOf(cat);
+    if (cat === 'spirit') return state.element ? list.filter(e => e.element === state.element) : list;
     if (cat !== 'mercenary' || (!state.nation && !state.tier)) return list;
     return list.filter(e => (!state.nation || e.nation === state.nation) && (!state.tier || e.tier === state.tier));
   }
@@ -256,12 +257,6 @@
   function renderFilters() {
     const box = $c('craftFilters');
     if (!box || !state.data) return;
-    const list = listOf('mercenary');
-    const hasMeta = list.some(e => e.nation || e.tier);
-    if (state.cat !== 'mercenary' || !hasMeta) { box.hidden = true; return; }
-    box.hidden = false;
-    const nations = [...new Set(list.map(e => e.nation).filter(Boolean))];
-    const tiers = ['용병', '1차장수', '2차장수', '각성'].filter(t => list.some(e => e.tier === t));
     const build = (labelText, values, key, current) => {
       const label = el('label');
       label.append(el('span', labelText));
@@ -270,8 +265,8 @@
       all.value = '';
       sel.append(all);
       for (const v of values) {
-        const o = el('option', v);
-        o.value = v;
+        const o = el('option', v.label || v);
+        o.value = v.value || v;
         sel.append(o);
       }
       sel.value = current;
@@ -285,6 +280,20 @@
       label.append(sel);
       return label;
     };
+    if (state.cat === 'spirit') {
+      const sp = listOf('spirit');
+      const elems = ['水', '火', '風', '雷', '地'].filter(code => sp.some(e => e.element === code))
+        .map(code => ({ value: code, label: ({ 水: '물(水)', 火: '불(火)', 風: '바람(風)', 雷: '뇌전(雷)', 地: '땅(地)' })[code] }));
+      box.hidden = false;
+      box.replaceChildren(build('속성', elems, 'element', state.element));
+      return;
+    }
+    const list = listOf('mercenary');
+    const hasMeta = list.some(e => e.nation || e.tier);
+    if (state.cat !== 'mercenary' || !hasMeta) { box.hidden = true; return; }
+    box.hidden = false;
+    const nations = [...new Set(list.map(e => e.nation).filter(Boolean))];
+    const tiers = ['용병', '1차장수', '2차장수', '각성'].filter(t => list.some(e => e.tier === t));
     box.replaceChildren(
       build('국적', nations, 'nation', state.nation),
       build('등급', tiers, 'tier', state.tier)
@@ -496,8 +505,8 @@
 
     const meta = el('dl', null, 'craft-meta');
     const addMeta = (k, v) => { if (!v) return; meta.append(el('dt', k), el('dd', v)); };
-    addMeta('제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
-    if (entry.origin === 'geota') addMeta('자료', '거타 용병 계산기');
+    addMeta(state.cat === 'spirit' ? '승급 장소' : '제작 NPC', [entry.npc, entry.place].filter(Boolean).join(' · '));
+    if (entry.origin === 'geota' && !entry.tier) addMeta('자료', '거타 용병 계산기');
     const catInfo = state.data.categories.find(c => c.id === state.cat);
     if (entry.tier) addMeta('자료', (state.cat === 'spirit' ? '거타 용병 도감(정령) · 거상짱 정령 자료 · ' : '거타 용병 도감 · 거상짱 용병·스킬 자료 · ') + String(state.data.builtAt || '').slice(0, 10));
     else if (catInfo?.src && entry.origin !== 'geota') addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));

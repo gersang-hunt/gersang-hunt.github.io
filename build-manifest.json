@@ -51,8 +51,12 @@
   },
   "priceSnapshot": {
     "updatedAt": "2026-12-16T17:33:59Z",
-    "yukeuijeonItems": 27,
-    "yukeuijeonSource": "https://geota.co.kr/gersang/yukeuijeon/2"
+    "yukeuijeonItems": 37,
+    "yukeuijeonSource": "https://geota.co.kr/gersang/yukeuijeon/2",
+    "craftMaterialLookup": {
+      "at": "2026-12-17T00:24:52Z",
+      "items": 10
+    }
   },
   "iconEntries": 12837
 }
