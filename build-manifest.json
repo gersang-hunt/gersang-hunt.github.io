@@ -1,6 +1,6 @@
 {
-  "version": "0.57.0",
-  "generatedAt": "2026-12-17T05:17:00Z",
+  "version": "0.57.1",
+  "generatedAt": "2026-12-17T05:37:00Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -73,5 +73,6 @@
   "soloDropMerge": {
     "groups": 59,
     "items": 9
-  }
+  },
+  "questQuantities": "V0.57.1: 퀘스트 '목도한 참상' 4속성 목표 수량 5개 반영(파손된 탄투라카의 다리 갑각 火·水·風·雷 각 5개, Lv.251·선행 금제를 푸는 자 완료·보상 경험치 200,000·신용도 4,500·상단 기여도 15·백상회 우호도 20)"
 }
