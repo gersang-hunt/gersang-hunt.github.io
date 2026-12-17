@@ -12,7 +12,7 @@
 ## 드랍 품목 사용처 판정 (V0.56)
 
 - 드랍 표의 기본 판매 방식은 **국내 사용처가 있으면 육의전, 없으면 기본 상재**입니다(`app.js` `zeroUses`).
-- V0.55까지는 이 판정을 `drop-sources.js`의 정적 `confirmedUseKeys`(9,636키)만 보고 했습니다. 새 레시피·사용처가 늘어도 목록을 다시 만들지 않아 **760개 품목이 실제 사용처가 있는데도 ‘국내 사용처 0건’으로 오판**됐습니다.
+- V0.55까지는 이 판정을 `drop-sources.js`의 정적 `confirmedUseKeys`(9,638키)만 보고 했습니다. 새 레시피·사용처가 늘어도 목록을 다시 만들지 않아 **722키(드랍·도감 품목 239개 포함)가 실제 사용처가 있는데도 ‘국내 사용처 0건’으로 오판**됐습니다.
 - V0.56부터는 두 겹으로 판정합니다.
   1. `api-core.js` `hasDomesticUse(name)` — 실제 사용처 자료(`usageCatalog.materials`의 국내 행, `storedUses`, `usageExamples`, `craftRecipes` 역방향, `derivedUses`(주술 접두·교환권·제조서), 기본 품목 상속)로 `collectUses`를 돌린 결과를 그대로 씁니다. 결과는 이름별로 캐시합니다.
   2. `drop-sources.js`의 `confirmedUseKeys` — 같은 규칙으로 다시 만든 정적 목록. API 코어가 늦게 로드되는 첫 화면에서도 같은 답이 나오게 합니다.
