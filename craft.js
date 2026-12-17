@@ -246,6 +246,27 @@
     return listOf(cat).find(e => e.name === name) || null;
   }
 
+  /* 정령은 속성(물·불·바람·뇌전·땅)과 등급(하급~전설)이 한눈에 보여야 한다. */
+  const SPIRIT_ELEMENTS = [
+    { code: '水', name: '물', cls: 'water' },
+    { code: '火', name: '불', cls: 'fire' },
+    { code: '風', name: '바람', cls: 'wind' },
+    { code: '雷', name: '뇌전', cls: 'bolt' },
+    { code: '地', name: '땅', cls: 'earth' }
+  ];
+  const SPIRIT_TIERS = ['하급', '중급', '상급', '최상급', '전설'];
+  function spiritElement(code) {
+    return SPIRIT_ELEMENTS.find(e => e.code === code) || null;
+  }
+  function spiritBadges(entry) {
+    const out = [];
+    const elx = spiritElement(entry?.element);
+    if (elx) out.push(el('span', elx.name + '(' + elx.code + ')', 'craft-el-badge is-' + elx.cls));
+    const ti = SPIRIT_TIERS.indexOf(entry?.tier);
+    if (ti >= 0) out.push(el('span', entry.tier, 'craft-tier-badge is-' + (ti + 1)));
+    return out;
+  }
+
   /* 용병 분류는 국적·등급으로, 정령 분류는 속성으로 좁혀 볼 수 있게 한다. */
   function visible(cat) {
     const list = listOf(cat);
@@ -326,10 +347,29 @@
     const q = state.query.trim().toLowerCase();
     const info = $c('craftCount');
     if (label) label.textContent = state.name || '목록에서 고르기';
+    const grouped = state.cat === 'spirit' && !state.element && !q;
+    results.classList.toggle('is-grouped', grouped);
     if (!q) {
       const filtered = list.slice(0, 60);
-      results.replaceChildren(...(filtered.length ? filtered.map(entry => entryButton(entry.name)) : [el('p', '목록이 비어 있어요.', 'craft-empty')]));
-      if (info) info.textContent = `${list.length}종`;
+      if (!filtered.length) {
+        results.replaceChildren(el('p', '목록이 비어 있어요.', 'craft-empty'));
+      } else if (state.cat === 'spirit' && !state.element) {
+        /* 속성 필터가 '전체'일 때는 다섯 속성으로 묶어서 보여 준다. */
+        const groups = SPIRIT_ELEMENTS.map(elx => [elx, filtered.filter(e => e.element === elx.code)]).filter(([, items]) => items.length);
+        results.replaceChildren(...groups.map(([elx, items]) => {
+          const sec = el('div', null, 'craft-result-group');
+          const head = el('p', null, 'craft-result-grouphead');
+          head.append(el('span', elx.name + '(' + elx.code + ')', 'craft-el-badge is-' + elx.cls));
+          head.append(el('span', items.length + '종', 'craft-result-groupcount'));
+          const grid = el('div', null, 'craft-result-grid');
+          grid.append(...items.map(entry => entryButton(entry.name)));
+          sec.append(head, grid);
+          return sec;
+        }));
+      } else {
+        results.replaceChildren(...filtered.map(entry => entryButton(entry.name)));
+      }
+      if (info) info.textContent = state.cat === 'spirit' && !state.element ? `${list.length}종 · 5속성` : `${list.length}종`;
       return;
     }
     // 현재 분류 → 다른 분류 순으로 찾는다(이름만 입력해도 찾히게).
@@ -372,6 +412,15 @@
     if (cat !== state.cat) {
       const label = state.data.categories.find(c => c.id === cat)?.label || '';
       row.append(el('small', label, 'craft-cat-tag'));
+    }
+    if (cat === 'spirit') {
+      const entry = entryOf(cat, name);
+      const badges = entry ? spiritBadges(entry) : [];
+      if (badges.length) {
+        const box = el('span', null, 'craft-result-badges');
+        box.append(...badges);
+        row.append(box);
+      }
     }
     if (name === state.name && cat === state.cat) row.setAttribute('aria-current', 'true');
     row.onclick = () => pick(name, cat);
@@ -483,11 +532,13 @@
     titleWrap.append(titleRow);
     const chips = el('div', null, 'craft-chips');
     const catLabel = state.data.categories.find(c => c.id === state.cat)?.label || '';
-    if (entry.tier) {
+    if (state.cat === 'spirit' && (entry.element || entry.tier)) {
+      chips.append(...spiritBadges(entry));
+    } else if (entry.tier) {
       const what = [entry.nation, entry.tier].filter(Boolean).join(' · ');
       chips.append(el('span', what, 'craft-chip'));
     } else chips.append(el('span', catLabel, 'craft-chip'));
-    if (entry.element) chips.append(el('span', entry.element + '속성', 'craft-chip soft'));
+    if (state.cat !== 'spirit' && entry.element) chips.append(el('span', entry.element + '속성', 'craft-chip soft'));
     if (entry.cond) chips.append(el('span', entry.cond, 'craft-chip soft'));
     if (entry.confirmed === false) chips.append(el('span', '도감 자료(미확인)', 'craft-chip warn'));
     titleWrap.append(chips);

@@ -2724,6 +2724,41 @@ table.drops th button:hover { background: none; color: var(--gold); }
   font-weight: 600;
 }
 
+/* 정령 속성별 묶음 보기 + 속성·등급 배지 */
+.craft-results.is-grouped { max-height: 27rem; width: min(40rem, 92vw); }
+.craft-result-group { grid-column: 1 / -1; display: grid; gap: .2rem; }
+.craft-result-grouphead { display: flex; align-items: center; gap: .35rem; margin: .45rem 0 .1rem; padding-left: .1rem; }
+.craft-result-grouphead:first-child { margin-top: 0; }
+.craft-result-groupcount { font-size: .68rem; color: var(--muted-dim); }
+.craft-result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .25rem; }
+.craft-results button { flex-wrap: wrap; }
+.craft-result-badges { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .2rem; margin-top: .08rem; }
+.craft-el-badge, .craft-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .1rem .42rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.craft-result-badges .craft-el-badge, .craft-result-badges .craft-tier-badge { font-size: .62rem; padding: .04rem .36rem; }
+.craft-el-badge.is-water { background: rgba(115, 183, 255, .16); border-color: rgba(115, 183, 255, .42); color: #a8d3ff; }
+.craft-el-badge.is-fire { background: rgba(232, 90, 71, .16); border-color: rgba(232, 90, 71, .45); color: #ffa596; }
+.craft-el-badge.is-wind { background: rgba(79, 209, 165, .15); border-color: rgba(79, 209, 165, .42); color: #8ee8c8; }
+.craft-el-badge.is-bolt { background: rgba(195, 168, 255, .16); border-color: rgba(195, 168, 255, .42); color: #d7c7ff; }
+.craft-el-badge.is-earth { background: rgba(210, 170, 110, .16); border-color: rgba(210, 170, 110, .42); color: #e8cfa4; }
+.craft-tier-badge.is-1 { background: rgba(255, 255, 255, .06); border-color: var(--line-strong); color: var(--muted); }
+.craft-tier-badge.is-2 { background: rgba(79, 209, 165, .14); border-color: rgba(79, 209, 165, .4); color: #8ee8c8; }
+.craft-tier-badge.is-3 { background: rgba(115, 183, 255, .14); border-color: rgba(115, 183, 255, .4); color: #a8d3ff; }
+.craft-tier-badge.is-4 { background: rgba(195, 168, 255, .16); border-color: rgba(195, 168, 255, .42); color: #d7c7ff; }
+.craft-tier-badge.is-5 { background: rgba(242, 184, 102, .18); border-color: rgba(242, 184, 102, .5); color: var(--gold-soft); }
+@media (max-width: 700px) {
+  .craft-result-grid { grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr)); }
+}
+
 /* 드로어 상단 닫기 줄 (모바일 전용) */
 .nav-head {
   display: none;

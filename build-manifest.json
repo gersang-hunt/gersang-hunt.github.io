@@ -1,6 +1,6 @@
 {
-  "version": "0.52.0",
-  "generatedAt": "2026-12-17T00:24:52Z",
+  "version": "0.53.0",
+  "generatedAt": "2026-12-17T01:40:00Z",
   "confirmedUseKeys": 8940,
   "files": [
     "api-core.js",
