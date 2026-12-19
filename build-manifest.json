@@ -1,6 +1,6 @@
 {
-  "version": "0.57.1",
-  "generatedAt": "2026-12-17T05:37:00Z",
+  "version": "0.58.0",
+  "generatedAt": "2026-12-19T09:42:00Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -74,5 +74,6 @@
     "groups": 59,
     "items": 9
   },
-  "questQuantities": "V0.57.1: 퀘스트 '목도한 참상' 4속성 목표 수량 5개 반영(파손된 탄투라카의 다리 갑각 火·水·風·雷 각 5개, Lv.251·선행 금제를 푸는 자 완료·보상 경험치 200,000·신용도 4,500·상단 기여도 15·백상회 우호도 20)"
+  "questQuantities": "V0.57.1: 퀘스트 '목도한 참상' 4속성 목표 수량 5개 반영(파손된 탄투라카의 다리 갑각 火·水·風·雷 각 5개, Lv.251·선행 금제를 푸는 자 완료·보상 경험치 200,000·신용도 4,500·상단 기여도 15·백상회 우호도 20)",
+  "overlayBackNavigation": "V0.58: 뒤로가기(popstate)로 열린 팝업·드로어부터 닫기 — history 엔트리 {gsOverlay:key} push + gsOverlay 스택. 대상: usageDialog(도감 품목·몬스터, 내부 품목 이동은 단계별), craftInfoDialog(제작 항목·용병 상세), walkthrough(사용 안내), 모바일 #sideNav 드로어. 직접 닫기(✕·배경 클릭·ESC·메뉴 이동)는 history.go()로 엔트리 정리, 자산 캐시 v=407"
 }

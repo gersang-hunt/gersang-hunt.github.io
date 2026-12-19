@@ -3,6 +3,7 @@
  const dialog=$('usageDialog'), content=$('usageContent');
  let ticket=0, current=null;
  const trail=[];
+ let restoring=false;  // 뒤로가기(popstate)로 이전 품목을 되돌리는 중 — history 엔트리를 새로 쌓지 않는다
  function element(tag,text,cls) {
   const node=document.createElement(tag);
   if(text!=null)node.textContent=text;
@@ -330,7 +331,9 @@
  }
  async function openItem(row, fromCatalog=false, continuing=false, kind=null) {
   const token=++ticket;
-  if(!continuing)trail.length=0;
+  const fresh=!dialog.open;                        // 팝업이 닫혀 있으면 새로 연다
+  const step=continuing&&!fresh;                    // 열린 팝업에서 이전 품목·관련 품목으로 이동
+  if(!step)trail.length=0;
   current={row,fromCatalog,kind};
   $('usageBack').hidden=!trail.length;
   $('usageTitle').textContent=row.name;$('usageGround').textContent=fromCatalog?'전체 품목 도감':activeGround('drops');
@@ -341,7 +344,11 @@
   if(!fromCatalog)$('usageMonsters').textContent=dropSourceLabel(row,DATA.composition[activeGround('drops')]);
   paintLinks(itemReferenceLinks(row.name));
   content.replaceChildren(element('p','사용처를 불러오는 중…','usage-note'));
-  if(!dialog.open)dialog.showModal();dialog.querySelector('.usage-scroll').scrollTop=0;
+  if(fresh)dialog.showModal();
+  // V0.58: 팝업이 열릴 때·다른 품목으로 넘어갈 때마다 history 엔트리를 하나씩 쌓는다.
+  // 뒤로가기는 이전 품목으로 되돌아가고, 첫 품목에서 뒤로가면 팝업을 닫는다.
+  if(!restoring)gsOverlay.push('usage',step?stepBackByHistory:()=>dialog.close());
+  dialog.querySelector('.usage-scroll').scrollTop=0;
   try{
    const response=await fetch('/api/item-usage?v=362&name='+encodeURIComponent(row.name));
    if(!response.ok)throw Error();
@@ -384,11 +391,27 @@
  });
  const linkedItem=new URLSearchParams(location.search).get('item');
  if(linkedItem?.trim() && linkedItem.length<=100)openItem({name:linkedItem.trim()},true);
- $('usageBack').onclick=()=>{
+ // 뒤로가기(popstate)가 위 품목 차례를 만났을 때: '이전 품목'처럼 한 단계 되돌린다.
+ function stepBackByHistory(){
   const previous=trail.pop();
-  if(previous)openItem(previous.row,previous.fromCatalog,true,previous.kind);
+  if(!previous){dialog.close();return;}
+  restoring=true;
+  openItem(previous.row,previous.fromCatalog,true,previous.kind);
+  restoring=false;
+ }
+ $('usageBack').onclick=()=>{
+  // 이전 품목은 history 엔트리로도 쌓여 있어서 뒤로가기와 같은 길로 되돌린다.
+  if(gsOverlay.depth('usage')>1){history.back();return;}
+  const previous=trail.pop();
+  if(previous){restoring=true;openItem(previous.row,previous.fromCatalog,true,previous.kind);restoring=false;}
  };
  $('usageClose').onclick=()=>dialog.close();
  window.openItemUsage=name=>openItem({name:String(name)},true,true);
- dialog.addEventListener('close',()=>{ticket++;});
+ dialog.addEventListener('close',()=>{
+  ticket++;
+  trail.length=0;
+  current=null;
+  gsOverlay.close('usage');  // ✕·ESC·배경 클릭·'계산기에서 열기' 등 화면에서 직접 닫힘 — 쌓인 엔트리 정리(뒤로가기로 이미 닫혔으면 할 일 없음)
+ });
+ gsOverlay.closeOnBackdrop(dialog);
 })();

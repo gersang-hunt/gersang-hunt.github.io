@@ -45,7 +45,10 @@ function openHuntView(id, writeHistory=true, reveal=false){
  document.getElementById('viewDescription').textContent=description;
  document.title=title+' · 거상 주작';
  document.dispatchEvent(new CustomEvent('gersang:view',{detail:key}));
- if(writeHistory && location.hash!=='#'+id)history.pushState(null,'','#'+id);
+ if(writeHistory && location.hash!=='#'+id){
+  // V0.58: 팝업·드로어가 깔아 둔 엔트리 위로 이동하면 그 엔트리를 새 뷰 엔트리로 바꿔치기한다.
+  if(!(window.gsOverlay&&window.gsOverlay.replaceForNavigation('#'+id)))history.pushState(null,'','#'+id);
+ }
  window.scrollTo({top:0,behavior:'instant'});
  if(writeHistory)document.getElementById('viewTitle').focus({preventScroll:true});
 }
@@ -57,6 +60,62 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('hashchange',()=>openHuntView(location.hash.slice(1),false));
 openHuntView(location.hash.slice(1),false);
+
+/* ---------- V0.58 뒤로가기로 열린 팝업·드로어부터 닫기 ----------
+   팝업/모달/드로어가 열리면 history 엔트리를 하나 쌓고({gsOverlay:key}), 뒤로가기(popstate)로
+   그 엔트리를 빠져나오면 페이지 이탈 대신 가장 위에 열린 창만 닫는다.
+   ✕·배경·ESC처럼 화면에서 직접 닫으면 남은 엔트리를 history.go()로 되돌리고,
+   그때 따라오는 popstate는 ignorePops로 무시해 이중 호출·루프를 막는다. */
+window.gsOverlay=(() => {
+ const stack=[];   // [{key,id,entryActive,onPop}] — 마지막 항목이 가장 위에 열린 창
+ let sequence=0, ignorePops=0;
+ const top=()=>stack[stack.length-1];
+ // 새로 열림(또는 같은 창의 다음 단계): 엔트리를 쌓고 스택에 올린다.
+ // onPop: 뒤로가기로 이 차례가 됐을 때 할 일 — history는 이미 빠져나왔으므로 UI만 닫는다.
+ function push(key,onPop){
+  const item={key,id:++sequence,entryActive:true,onPop};
+  stack.push(item);
+  history.pushState({gsOverlay:key,gsOverlayId:item.id},'');
+  return item.id;
+ }
+ // 화면에서 직접 닫힘: 맨 위에 같은 key 항목이 쌓여 있으면(연속 품목 등) 그만큼 한 번에 되돌린다.
+ function close(key){
+  let count=0;
+  while(stack.length && stack[stack.length-1].key===key){
+   const item=stack.pop();
+   if(item.entryActive){item.entryActive=false;count++;}
+  }
+  if(count){ignorePops++;history.go(-count);}
+ }
+ // 해시 탭 이동처럼 뷰 자체가 바뀔 때: 오버레이가 깔아 둔 현재 엔트리를 새 뷰 엔트리로 바꿔치기한다.
+ // (모바일 드로어에서 메뉴를 누르면 openHuntView가 먼저 바꿔치기하고 뒤이어 드로어 UI만 닫힌다)
+ function replaceForNavigation(url){
+  if(!history.state?.gsOverlay)return false;
+  history.replaceState(null,'',url);
+  const item=top();
+  if(item){item.entryActive=false;stack.pop();}
+  return true;
+ }
+ // 같은 key가 스택에 몇 단계 쌓였는지(도감 팝업의 '이전 품목' 단추 등에서 사용)
+ function depth(key){return stack.filter(item=>item.key===key).length;}
+ // 대화상자 바깥(어두운 배경)을 누르면 닫기: 누른 곳과 뗀 곳이 모두 배경일 때만
+ function closeOnBackdrop(dialog){
+  let down=false;
+  dialog.addEventListener('pointerdown',event=>{down=event.target===dialog;});
+  dialog.addEventListener('click',event=>{if(down&&event.target===dialog)dialog.close();down=false;});
+ }
+ window.addEventListener('popstate',event=>{
+  if(ignorePops>0){ignorePops--;return;}
+  const item=top();
+  if(!item){
+   // 앞으로 가기로 돌아온 지난 팝업 엔트리처럼 스택에 없는 오버레이 상태는 지워 둔다.
+   if(event.state?.gsOverlay)history.replaceState(null,'');
+   return;
+  }
+  stack.pop();item.entryActive=false;if(item.onPop)item.onPop();
+ });
+ return {push,close,replaceForNavigation,depth,closeOnBackdrop};
+})();
 
 // Keep reset values consistent with the controls on first use.
 function resetFields(ids){
@@ -139,22 +198,39 @@ if(window.ResizeObserver){
 }
 syncBarOffset();
 
-/* ---------- V0.46 왼쪽 메뉴 트리 · 모바일 ☰ 드로어 ---------- */
+/* ---------- V0.46 왼쪽 메뉴 트리 · 모바일 ☰ 드로어 (V0.58 뒤로가기 연동) ---------- */
 (() => {
  const toggle=document.getElementById('menuToggle');
  const backdrop=document.getElementById('navBackdrop');
  const nav=document.getElementById('sideNav');
  if(!toggle||!nav)return;
- const setOpen=open=>{
+ const isOpen=()=>document.body.classList.contains('nav-open');
+ const paint=open=>{
   document.body.classList.toggle('nav-open',open);
   toggle.setAttribute('aria-expanded',open?'true':'false');
   toggle.setAttribute('aria-label',open?'메뉴 닫기':'메뉴 열기');
   if(backdrop)backdrop.hidden=!open;
  };
- toggle.addEventListener('click',()=>setOpen(!document.body.classList.contains('nav-open')));
+ const setOpen=open=>{
+  if(open===isOpen())return;
+  paint(open);
+  if(open)gsOverlay.push('nav',()=>paint(false));  // 뒤로가기: 드로어 UI만 닫는다(엔트리는 이미 빠져나옴)
+  else gsOverlay.close('nav');                      // ✕·배경·ESC·resize·메뉴 이동: 남은 엔트리 정리
+ };
+ toggle.addEventListener('click',()=>setOpen(!isOpen()));
  backdrop?.addEventListener('click',()=>setOpen(false));
  document.getElementById('navClose')?.addEventListener('click',()=>setOpen(false));
- nav.addEventListener('click',event=>{if(event.target.closest('a'))setOpen(false);});
- document.addEventListener('keydown',event=>{if(event.key==='Escape'&&document.body.classList.contains('nav-open'))setOpen(false);});
+ nav.addEventListener('click',event=>{
+  const link=event.target.closest('a');
+  if(!link)return;
+  if(!link.hash||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  // 해시 메뉴는 여기서 뷰까지 바꾼다: openHuntView가 드로어가 쌓은 엔트리를 새 뷰 엔트리로 바꿔치기한 뒤
+  // 드로어 UI를 닫아야 history.back()과 pushState가 엇갈리지 않는다.
+  event.preventDefault();
+  openHuntView(link.hash.slice(1),true,link.hash==='#setup');
+  if(link.hash==='#setup')document.getElementById('paceMode').focus({preventScroll:true});
+  setOpen(false);
+ });
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&isOpen())setOpen(false);});
  window.addEventListener('resize',()=>{if(window.innerWidth>=960)setOpen(false);});
 })();

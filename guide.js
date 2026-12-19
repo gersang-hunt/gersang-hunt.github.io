@@ -37,6 +37,7 @@
     initialView = location.hash.slice(1);
     index = 0;
     dialog.showModal();
+    gsOverlay.push('walkthrough', () => dialog.close());
     showStep();
   }
   byId('guideStart').addEventListener('click', start);
@@ -47,6 +48,7 @@
   byId('guideBack').onclick = () => { if (index > 0) { index--; showStep(); } };
   byId('guideClose').onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
+    gsOverlay.close('walkthrough');  // ✕·완료·ESC·배경 클릭으로 닫혔을 때만 남은 엔트리 정리
     if (previous.panel.tagName === 'DETAILS') previous.panel.open = previous.open;
     previous.panel.classList.remove('guide-highlight');
     previous = null;
@@ -54,4 +56,5 @@
     byId('guideStart').focus({preventScroll:true});
     window.scrollTo({top:initialScroll,behavior:'instant'});
   });
+  gsOverlay.closeOnBackdrop(dialog);
 })();

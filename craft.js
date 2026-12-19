@@ -765,7 +765,7 @@
         if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
       };
     }
-    if (!dlg.open) dlg.showModal();
+    if (!dlg.open) { dlg.showModal(); gsOverlay.push('craft', () => dlg.close()); }
     const scroller = dlg.querySelector('.usage-scroll');
     if (scroller) scroller.scrollTop = 0;
   }
@@ -1172,6 +1172,11 @@
   const infoDialog = $c('craftInfoDialog');
   const infoClose = $c('craftInfoClose');
   if (infoClose && infoDialog) infoClose.onclick = () => infoDialog.close();
+  if (infoDialog) {
+    // V0.58: ✕·ESC·배경 클릭·'계산기에서 열기'로 닫혔을 때만 남은 history 엔트리 정리(뒤로가기로 닫히면 할 일 없음)
+    infoDialog.addEventListener('close', () => gsOverlay.close('craft'));
+    gsOverlay.closeOnBackdrop(infoDialog);
+  }
 
   document.addEventListener('gersang:view', ev => {
     if (ev.detail === 'craft') ensureData().catch(() => { });
