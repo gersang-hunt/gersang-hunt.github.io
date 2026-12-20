@@ -93,4 +93,10 @@
   `오운_소` 클릭 → 드랍 품목 탭 → 예상수익 탭 복귀 → `#finder`에 `오운_소` 유지·목록 비움 → `Enter` 재조회 → 편성 재표시·드랍 품목 탭 이동,
   `#dropFinder`·`#simFinder` 동일 확인, 일치 항목 없음 메시지, 미매핑 몬스터(`가고일`) 첫 글자 타일, 이미지 404 시 타일 대체, 콘솔/페이지 에러 0.
 - 모바일 390×844: 검색 결과 카드 1열·초상화 120px 정상 로드, 가로 넘침 0px, Enter 재조회 정상, 에러 0.
-- 라이브 `https://gersang-hunt.github.io/` 검증 결과는 아래에 추가.
+- 라이브 `https://gersang-hunt.github.io/` (2026-12-20 20:57 KST, Pages 빌드 `ff13346` 완료 후): 22/22 통과
+  - 데스크톱(1440×950): `오운` 검색 결과 `오운_소·오운_염·오운_전·오운_태`(+`(扈)` 4종) 초상화 `naturalWidth=120` 확인,
+    `오운_소` 클릭 → 드랍 품목 탭(15품목) → 예상수익 탭 복귀(`#finder=오운_소`, 결과 0개) → `Enter` → `15품목 · 거타 시세 …` 상태 재표시 +
+    드랍 품목 탭 이동 + 15행 재표시. `#dropFinder`(`오운_전`)·`#simFinder`(`오운_태`) `Enter` 재조회 정상.
+    일치 항목 없음 메시지 · `가고일` 첫 글자 타일 · 콘솔/페이지 에러 0.
+  - 모바일(390×844): 드랍 품목 검색 `오운` 8개 카드 1열(320×68) 초상화 로드, 가로 넘침 0px, `오운_소` 선택 후 `Enter` 재조회 정상, 에러 0.
+  - 스크린샷: `downloads/geosang-v059-live-hunt-matches-desktop.png`, `downloads/geosang-v059-live-drops-after-enter-desktop.png`, `downloads/geosang-v059-live-mobile-drops-matches-390.png`
