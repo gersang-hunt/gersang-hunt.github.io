@@ -1,4 +1,33 @@
 const groundFinders = new Map();
+// V0.59: 검색 결과 몬스터 이름 옆 초상화(거타 몬스터 도감 이미지, monster-images.js).
+// 같은 이름이라도 속성별로 그림이 다른 몬스터(원한신·탄투라카 등)는 '이름|속성'(예: 원한신|수) 키를 먼저 찾는다.
+function monsterPortrait(name,element){
+ if(typeof monsterImages==='undefined'||!monsterImages||!name)return null;
+ const key=canon(name);
+ if(element){const byElement=monsterImages.get(key+'|'+element);if(byElement)return byElement;}
+ const direct=monsterImages.get(key);
+ if(direct)return direct;
+ const bare=key.replace(/\([風火水雷土木豊武]\)$/,'');
+ if(bare!==key){
+  if(element){const byElement=monsterImages.get(bare+'|'+element);if(byElement)return byElement;}
+  const plain=monsterImages.get(bare);
+  if(plain)return plain;
+ }
+ return null;
+}
+function monsterThumb(name,element){
+ const tile=document.createElement('span');
+ tile.className='monster-thumb';
+ tile.setAttribute('aria-hidden','true');
+ const url=monsterPortrait(name,element);
+ const initial=String(name||'').replace(/\([風火水雷土木豊武]\)$/,'').replace(/[()\[\]]/g,'').trim().slice(0,1)||'?';
+ if(!url){tile.classList.add('is-empty');tile.textContent=initial;return tile;}
+ const img=document.createElement('img');
+ img.src=url;img.alt='';img.loading='lazy';img.decoding='async';
+ img.onerror=()=>{img.remove();tile.classList.add('is-empty');tile.textContent=initial;};
+ tile.append(img);
+ return tile;
+}
 function resetGroundFinder(view) {
  const field=groundFinders.get(view);
  clearTimeout(field.timer);
@@ -33,7 +62,7 @@ function bindGroundFinder(view,inputId,resultsId,statusId) {
      meta.textContent=[group.location,group.element&&group.element+'속성',
       group.match&&group.match!==group.name?'출현 '+group.match:'',group.type==='monster'?'확률표 단독 몬스터':'']
       .filter(Boolean).join(' · ');
-     button.append(title,meta);
+     button.append(monsterThumb(group.name,group.element),title,meta);
      button.onclick=()=>loadGroup(group.id,group.name,view);
      return button;
     }));
@@ -44,9 +73,14 @@ function bindGroundFinder(view,inputId,resultsId,statusId) {
   if(event.isComposing||event.keyCode===229)return;
   if(event.key==='Escape'){resetGroundFinder(view);return;}
   const first=results.firstElementChild;
-  if(!first)return;
-  if(event.key==='ArrowDown'){event.preventDefault();first.focus();}
-  if(event.key==='Enter'){event.preventDefault();first.click();}
+  if(first){
+   if(event.key==='ArrowDown'){event.preventDefault();first.focus();}
+   if(event.key==='Enter'){event.preventDefault();first.click();}
+   return;
+  }
+  // V0.59: 편성을 고른 뒤 results가 비워진 상태(예: 드랍 품목 탭에 갔다가 돌아와 이미 입력된 이름으로 Enter)에서도
+  // 다시 /api/search로 조회해 정확히 일치하는 편성(없으면 첫 결과)을 바로 불러온다.
+  if(event.key==='Enter'){event.preventDefault();requeryGround(view);}
  });
  results.addEventListener('keydown',event=>{
   const button=event.target.closest('button');
@@ -56,6 +90,26 @@ function bindGroundFinder(view,inputId,resultsId,statusId) {
   event.preventDefault();
   (event.key==='ArrowDown'?button.nextElementSibling:button.previousElementSibling||input)?.focus();
  });
+}
+async function requeryGround(view){
+ const field=groundFinders.get(view),query=field.input.value.trim();
+ if(!query)return;
+ const sequence=++field.sequence;
+ clearTimeout(field.timer);
+ field.results.replaceChildren();
+ field.status.textContent='편성 검색 중…';
+ try{
+  const response=await fetch('/api/search?q='+encodeURIComponent(query));
+  const groups=await response.json();
+  if(sequence!==field.sequence)return;
+  if(!response.ok)throw Error(groups.error||'사냥터 목록을 불러오지 못했어요.');
+  if(!groups.length){field.status.textContent='일치하는 사냥터가 없어요.';return;}
+  const key=canon(query);
+  const exact=groups.find(group=>canon(group.name)===key)
+   ||groups.find(group=>canon(group.name).replace(/\([風火水雷土木豊武]\)$/,'')===key);
+  const target=exact||groups[0];
+  loadGroup(target.id,target.name,view);
+ }catch(error){if(sequence===field.sequence)field.status.textContent=error.message;}
 }
 bindGroundFinder('hunt','finder','matches','lookupStatus');
 bindGroundFinder('drops','dropFinder','dropMatches','dropLookup');

@@ -743,7 +743,9 @@ dd { margin: 0; text-align: right; font-weight: 700; color: var(--ink-soft); }
 }
 .ground-results button {
   display: grid;
-  gap: .15rem;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: .1rem .65rem;
   min-height: 0;
   padding: .6rem .8rem;
   text-align: left;
@@ -755,8 +757,28 @@ dd { margin: 0; text-align: right; font-weight: 700; color: var(--ink-soft); }
   background: #1d2636;
   border-color: var(--gold-deep);
 }
-.ground-results button strong { font-weight: 700; font-size: .95rem; }
+.ground-results button strong { grid-column: 2; font-weight: 700; font-size: .95rem; }
 .ground-results button span { color: var(--muted); font-size: .8rem; }
+/* V0.59: 몬스터 검색 결과 초상화 타일 — 아이템 아이콘(.icon·.craft-icon)과 같은 다크 톤 */
+.ground-results button .monster-thumb {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--panel-sunken, #0e1320);
+  overflow: hidden;
+}
+.ground-results button .monster-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ground-results button .monster-thumb.is-empty {
+  color: var(--muted-dim);
+  font-size: .86rem;
+  font-weight: 700;
+  line-height: 1;
+}
 
 .priceConnect { margin: .8rem 1.05rem 1.05rem; }
 .priceConnect > summary { color: var(--gold); font-size: .88rem; font-weight: 650; }

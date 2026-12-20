@@ -1,6 +1,6 @@
 {
-  "version": "0.58.0",
-  "generatedAt": "2026-12-19T09:42:00Z",
+  "version": "0.59.0",
+  "generatedAt": "2026-12-20T11:52:48Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -19,6 +19,7 @@
     "item-ranking.js",
     "item-usage.js",
     "live.js",
+    "monster-images.js",
     "prices-latest.json",
     "scripts",
     "search.js",
@@ -75,5 +76,18 @@
     "items": 9
   },
   "questQuantities": "V0.57.1: 퀘스트 '목도한 참상' 4속성 목표 수량 5개 반영(파손된 탄투라카의 다리 갑각 火·水·風·雷 각 5개, Lv.251·선행 금제를 푸는 자 완료·보상 경험치 200,000·신용도 4,500·상단 기여도 15·백상회 우호도 20)",
-  "overlayBackNavigation": "V0.58: 뒤로가기(popstate)로 열린 팝업·드로어부터 닫기 — history 엔트리 {gsOverlay:key} push + gsOverlay 스택. 대상: usageDialog(도감 품목·몬스터, 내부 품목 이동은 단계별), craftInfoDialog(제작 항목·용병 상세), walkthrough(사용 안내), 모바일 #sideNav 드로어. 직접 닫기(✕·배경 클릭·ESC·메뉴 이동)는 history.go()로 엔트리 정리, 자산 캐시 v=407"
+  "overlayBackNavigation": "V0.58: 뒤로가기(popstate)로 열린 팝업·드로어부터 닫기 — history 엔트리 {gsOverlay:key} push + gsOverlay 스택. 대상: usageDialog(도감 품목·몬스터, 내부 품목 이동은 단계별), craftInfoDialog(제작 항목·용병 상세), walkthrough(사용 안내), 모바일 #sideNav 드로어. 직접 닫기(✕·배경 클릭·ESC·메뉴 이동)는 history.go()로 엔트리 정리, 자산 캐시 v=407",
+  "monsterPortraits": {
+    "file": "monster-images.js (monsterImages Map, canon 키 + '이름|속성' 키)",
+    "entries": 1676,
+    "groups": 781,
+    "groupsMapped": 781,
+    "soloMonsters": 267,
+    "soloMapped": 137,
+    "soloMissing": 130,
+    "members": 758,
+    "membersMapped": 707,
+    "sources": "거타 편성 API(/api/constants/monster-group 781) + 거타 던전 도감 177곳(813 몬스터) + 거타 S3 monster/ 파일명 확인(단독 몬스터 84·이름 별칭 2)",
+    "note": "V0.59: 몬스터 검색 결과(#matches·#dropMatches·#simMatches) 이름 옆 초상화 + 결과가 비워진 뒤 Enter 재조회(requeryGround → /api/search → 정확 일치/첫 결과 loadGroup). 속성별로 그림이 다른 이름(원한신·탄투라카 등)은 '이름|속성' 키 우선, 로드 실패 시 이름 첫 글자 타일. 자산 캐시 v=408"
+  }
 }
