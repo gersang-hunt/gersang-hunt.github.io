@@ -1,0 +1,44 @@
+name: 주작 시세 스냅숏 갱신
+
+on:
+  schedule:
+    - cron: '13 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: '시험 실행: 앞에서부터 N개 편성만 갱신 (0 = 전체)'
+        required: false
+        default: '0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 거타 시세 수집
+        run: python3 scripts/fetch_prices.py --limit "${{ github.event.inputs.limit || '0' }}"
+
+      - name: 변경분 커밋
+        run: |
+          if git diff --quiet -- prices-latest.json; then
+            echo "이전과 같은 시세라 커밋하지 않습니다."
+            exit 0
+          fi
+          git config user.name "gersang-hunt-bot"
+          git config user.email "gersang-hunt-bot@users.noreply.github.com"
+          git add prices-latest.json
+          git commit -m "주작 시세 스냅숏 자동 갱신 ($(date -u '+%Y-%m-%d %H:%M') UTC)"
+          git push
