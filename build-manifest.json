@@ -1,6 +1,6 @@
 {
-  "version": "0.59.0",
-  "generatedAt": "2026-12-20T11:52:48Z",
+  "version": "0.60.0",
+  "generatedAt": "2026-12-20T17:43:38Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -52,17 +52,21 @@
     "source": "거니버스·거타 + 거상짱(전설장수·각성·개조 전용템, 진법·진형, 탈것, 별자리) + 지플릭스(진법표·승마술)"
   },
   "priceSnapshot": {
-    "updatedAt": "2026-12-16T17:33:59Z",
-    "yukeuijeonItems": 37,
+    "updatedAt": "2026-12-20T17:41:52Z",
+    "yukeuijeonItems": 884,
+    "items": 4615,
     "yukeuijeonSource": "https://geota.co.kr/gersang/yukeuijeon/2",
-    "craftMaterialLookup": {
-      "at": "2026-12-17T00:24:52Z",
-      "items": 10
+    "groups": {
+      "total": 781,
+      "refreshed": 779,
+      "failed": 2
     },
-    "sealLookup": {
-      "at": "2026-12-17T05:17:00Z",
-      "items": 4,
-      "source": "https://geota.co.kr/gersang/yukeuijeon/2"
+    "yukeuijeonSupplement": {
+      "at": "2026-12-20T17:43:14Z",
+      "checked": 120,
+      "recovered": 27,
+      "noListing": 93,
+      "note": "편성 가격표에서 null 로 온 이전 스냅숏 품목 120개를 주작 육의전에서 직접 조회 — 27개 회복, 93개는 매물 없음(단가 미확인)"
     }
   },
   "iconEntries": 12837,
@@ -89,5 +93,6 @@
     "membersMapped": 707,
     "sources": "거타 편성 API(/api/constants/monster-group 781) + 거타 던전 도감 177곳(813 몬스터) + 거타 S3 monster/ 파일명 확인(단독 몬스터 84·이름 별칭 2)",
     "note": "V0.59: 몬스터 검색 결과(#matches·#dropMatches·#simMatches) 이름 옆 초상화 + 결과가 비워진 뒤 Enter 재조회(requeryGround → /api/search → 정확 일치/첫 결과 loadGroup). 속성별로 그림이 다른 이름(원한신·탄투라카 등)은 '이름|속성' 키 우선, 로드 실패 시 이름 첫 글자 타일. 자산 캐시 v=408"
-  }
+  },
+  "livePriceSync": "V0.60: jujak-prices v1.0.2 가 도감 개별 품목(item-price) 요청 처리 — 거타 육의전(주작) 정확 일치 품목 최저 매물가·asOf·source 반환. search.js·item-usage.js 가 받은 시세를 DATA.items·snapshotPrices·catalogShop·livePrices·localStorage(jujak-geota-live-items-v1)에 반영해 도감·제작 계산기·드랍 표가 같은 값을 씀. Cloudflare Workers 중계는 거타가 Workers IP 에 403 cf-mitigated:challenge 를 반환해 불가(미배포). 자산 캐시 v=409"
 }

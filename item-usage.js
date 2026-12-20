@@ -340,6 +340,19 @@
   const icon=$('usageIcon'),src=iconUrl(row);icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
   if(src)icon.src=src;else icon.removeAttribute('src');
   paintPrices(row,fromCatalog,null);
+  // V0.60: 도감에서 연 품목은 확장 프로그램(jujak-prices 1.0.2+)에 거타 육의전 최저가를 바로 요청한다.
+  const ext=document.documentElement.dataset.jujakPrices;
+  const quotePromise=fromCatalog && ext && window.chrome?.runtime?.sendMessage
+   ? chrome.runtime.sendMessage(ext,{type:'item-price',name:row.name}).catch(e=>({error:e?.message||String(e)}))
+   : null;
+  const fromQuote=quote=>!quote || quote.error || quote.amount===undefined ? null : {...quote,amount:quote.amount==null?null:Number(quote.amount),asOf:quote.asOf||quote.at,source:quote.source||'내 브라우저에서 거타 조회'};
+  const applyQuote=(data,quote)=>{
+   const listing=fromQuote(quote);
+   if(!listing)return;
+   // 도감에서 확인한 최신 시세를 도감·제작 계산기·사냥터가 함께 쓰도록 기억한다.
+   if(typeof rememberLivePrices==='function')rememberLivePrices([{name:row.name,market:listing.amount}],Date.parse(listing.asOf)||Date.now());
+   paintPrices(row,fromCatalog,{...(data?.prices||{}),listing});
+  };
   $('usageMonsters').parentElement.hidden=fromCatalog;
   if(!fromCatalog)$('usageMonsters').textContent=dropSourceLabel(row,DATA.composition[activeGround('drops')]);
   paintLinks(itemReferenceLinks(row.name));
@@ -360,14 +373,14 @@
      recordItemUse(row.name);render();
     }
     paint(data);
-    const ext=document.documentElement.dataset.jujakPrices;
-    if(fromCatalog && !data.prices?.listing?.amount && ext && window.chrome?.runtime?.sendMessage){
-     chrome.runtime.sendMessage(ext,{type:'item-price',name:row.name}).then(quote=>{
-      if(dialog.open&&token===ticket&&quote&&!quote.error)paintPrices(row,fromCatalog,{...data.prices,listing:quote});
-     }).catch(()=>{});
-    }
+    if(quotePromise)quotePromise.then(quote=>{if(dialog.open&&token===ticket)applyQuote(data,quote);});
    }
-  }catch{if(dialog.open&&token===ticket)content.replaceChildren(element('p','조회에 실패했어요. 아래 도감 링크에서 확인할 수 있어요.'));}
+  }catch{
+   if(dialog.open&&token===ticket){
+    content.replaceChildren(element('p','조회에 실패했어요. 아래 도감 링크에서 확인할 수 있어요.'));
+    if(quotePromise)quotePromise.then(quote=>{if(dialog.open&&token===ticket)applyQuote(null,quote);});
+   }
+  }
  }
  $('items').addEventListener('click',event=>{
   const trigger=event.target.closest('[data-usage]');

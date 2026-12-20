@@ -4,10 +4,23 @@
 
 주작 서버 사냥터 기대 매출·드랍 확률을 비교하는 정적 웹앱입니다.
 
-- 빌드: V0.59 (2026-12-20 갱신, build-manifest.json 참조)
+- 빌드: V0.60 (2026-12-21 갱신, build-manifest.json 참조)
 - 구성: `index.html` + JS/CSS/데이터 파일 일체, 추가 서버 없이 동작
 - 갱신: 새 빌드 파일을 이 저장소 `main` 브랜치에 푸시하면 Pages가 자동 재배포
 - 화면: 예상수익 · 드랍 품목 · 아이템 도감 · 드랍템 사냥터 찾기 · 사냥터 순위 · 모의 사냥 · 실측 기록 · 설정
+
+## 도감 실시간 시세 · 확장 프로그램 v1.0.2 (V0.60)
+
+- **`jujak-prices.zip` v1.0.2**: 기존 사냥터 편성 조회(`type: 'price'`)는 그대로 두고, 도감의 개별 품목 조회(`type: 'item-price'`, `{name}`)를 추가했습니다.
+  거타 육의전 주작 목록(`https://geota.co.kr/gersang/yukeuijeon/2?itemName=...&category=item&searchType=synchronized&orderType=price&orderDirection=asc&page=1`)의 Next.js payload(`listData.contents`)에서 이름이 정확히 같은 품목만 골라
+  `{name, amount(최저 매물가 또는 null), count, quantity, asOf, at, source: '내 브라우저에서 거타 조회'}` 를 돌려줍니다.
+- **도감(`item-usage.js`)**: 전체 품목 도감에서 품목을 열면 확장 프로그램에 `item-price`를 바로 요청하고, 결과가 오면 `육의전가`와 `조회 시각·출처`를 실시간 값으로 갱신합니다(저장된 옛 스냅숏보다 우선).
+- **사냥터 → 도감·계산기 공유(`search.js`, `snapshot.js`)**: 편성 조회(`price`)나 도감 조회(`item-price`)로 받은 최신 품목 시세를 `DATA.items`·`snapshotPrices`·`catalogShop`·`livePrices` 와 `localStorage`(`jujak-geota-live-items-v1`)에 함께 반영합니다.
+  새로고침 뒤에도 기억해 둔 시세가 저장된 스냅숏보다 새로우면 그 값을 도감·제작 계산기·드랍 품목 표가 함께 씁니다.
+- **안내 문구**: `PC에서 최신 시세 자동 연결` 절차를 “한 번 설정하면 사냥터 검색과 전체 품목 도감 모두 실시간 조회되고 도감·제작 계산기에도 반영”으로 다듬었습니다. 이미 v1.0.1을 설치한 PC는 확장 프로그램 관리에서 새로고침(↻)만 누르면 됩니다.
+- **`prices-latest.json` 2026-12-21 갱신**: 편성 781곳 중 779곳 갱신(실패 2곳은 이전과 같은 `운일조(弱)`·`폭뢰의 기문교주`), 품목 4,615개·육의전가 884품목(`updatedAt 2026-12-20T17:41:52Z`). 편성 가격표에서 육의전가가 비어 돌아온 이전 스냅숏 품목 120개는 육의전 품목 페이지를 직접 조회해 27개를 회복하고 93개는 매물 없음(`null`)으로 확인했습니다.
+  - `풍파의 별`: 판매가 530,000 · 상재 적용 · 육의전 최저가 **720,000** (이전 스냅숏 12-17에는 육의전가가 비어 있었음)
+- **Cloudflare Workers 실시간 중계**: 무료 Workers에서 거타 페이지·API를 fetch하면 둘 다 Cloudflare 챌린지(`HTTP 403`, `cf-mitigated: challenge`)가 반환되어 중계 Worker는 배포하지 않았습니다. 실시간 조회는 PC 확장 프로그램이 담당하고, 모바일·외부 프로그램은 `prices-latest.json`을 씁니다.
 
 ## 몬스터 검색 초상화 · Enter 재조회 (V0.59)
 
@@ -85,5 +98,7 @@ PC에서는 크롬 확장 프로그램(`jujak-prices.zip`)이 대신 조회하�
 - 값 형식: `items[품목이름] = [판매가, 상재특성적용(1/0), 육의전최저가]`
   - 상재가 = 판매가 × 1.3 (상재 특성 +30%), `상재특성적용=0` 이면 판매가 그대로
   - 육의전최저가가 `null` 이면 매물이 없어 "미확인"으로 표시됩니다.
+- 보완: 편성 가격표에서 육의전가가 비어(`null`) 돌아오는 이전 스냅숏 품목은 거타 육의전 품목 페이지(`/gersang/yukeuijeon/2?itemName=...`)에서 직접 조회해 채우고, 결과는 `yukeuijeon` 블록에 남깁니다.
+- 외부 프로그램(패킷 프로그램 등)은 `https://gersang-hunt.github.io/prices-latest.json` 또는 `https://raw.githubusercontent.com/gersang-hunt/gersang-hunt.github.io/main/prices-latest.json` 을 읽으면 됩니다. 실시간 매물가는 PC의 확장 프로그램(`jujak-prices` v1.0.2)을 통해서만 얻을 수 있습니다.
 - 화면에서는 파일을 읽은 시각(마지막 갱신)을 드랍 품목 화면에 표시합니다.
-  PC에서 확장 프로그램으로 직접 조회한 값이 있으면 그 값이 우선합니다.
+  PC에서 확장 프로그램으로 직접 조회한 값이 있으면 그 값이 우선하고, 도감·제작 계산기·드랍 표에도 함께 반영됩니다.

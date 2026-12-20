@@ -152,6 +152,10 @@ async function loadGroup(id,name,view='hunt'){
    })};
   }
   const label=integrate(g),row=DATA.places.find(p=>p[0]===label);
+  // V0.60: 확장 프로그램이 가져온 최신 시세를 스냅숏·도감·제작 계산기에도 함께 반영한다.
+  if(quote?.items?.length && typeof rememberLivePrices==='function'){
+   rememberLivePrices(quote.items,Date.parse(quote.at)||Date.now());
+  }
   places.set(label,{name:label,element:row[1],air:row[2],rows:row[3]});
   const i=imported.findIndex(x=>x.id===id);
   if(i<0)imported.push(g);else imported[i]=g;
@@ -180,8 +184,8 @@ async function loadGroup(id,name,view='hunt'){
  }catch(error){if(sequence===field.sequence)field.status.textContent=error.message;}
 }
 
-if(document.documentElement.dataset.jujakPrices)$('priceStatus').textContent='연결됨 · 검색 결과를 선택하면 이 브라우저에서 거타 시세를 조회합니다.';
-else $('priceStatus').textContent='확장 프로그램이 없어도 사이트에 저장된 최신 주작 시세(주기적 자동 갱신)로 계산합니다. PC에서 직접 조회하려면 아래 순서로 연결하세요.';
+if(document.documentElement.dataset.jujakPrices)$('priceStatus').textContent='연결됨 · 사냥터 검색과 전체 품목 도감에서 거타 시세를 바로 조회합니다.';
+else $('priceStatus').textContent='확장 프로그램이 없어도 사이트에 저장된 최신 주작 시세로 계산합니다. PC에서 사냥터·도감 모두 실시간으로 조회하려면 아래 순서로 연결하세요.';
 
 // Older caches stored prices and drop evidence together. Keep quotes while
 // refreshing the formation and probabilities from the current dataset.
