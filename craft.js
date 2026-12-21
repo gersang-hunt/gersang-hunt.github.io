@@ -456,7 +456,7 @@
     if (state.cat !== 'mercenary' || !hasMeta) { box.hidden = true; return; }
     box.hidden = false;
     const nations = [...new Set(list.map(e => e.nation).filter(Boolean))];
-    const tiers = ['용병', '1차장수', '2차장수', '각성'].filter(t => list.some(e => e.tier === t));
+    const tiers = ['용병', '전직몬스터', '1차장수', '2차장수', '개조', '각성'].filter(t => list.some(e => e.tier === t));
     box.replaceChildren(
       build('국적', nations, 'nation', state.nation),
       build('등급', tiers, 'tier', state.tier)
@@ -892,6 +892,8 @@
     if (entry.cond) addMeta('조건', entry.cond);
     if (entry.effect) addMeta('효과', entry.effect);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));
+    /* V0.63: 능력치·스킬 블록이 없는 항목(전설장수·신수·사흉수·개조 장수·전직 몬스터)의 참고 문구를 카드에 보여 준다. */
+    if (entry.note && !entry.stats && !(entry.skills || []).length) addMeta('참고', entry.note);
     if (meta.childElementCount) card.append(meta);
     if (entry.stats || (entry.skills || []).length) card.append(mercBlock(entry));
     return card;

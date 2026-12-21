@@ -1,6 +1,6 @@
 {
-  "version": "0.62.0",
-  "generatedAt": "2026-12-21T12:55:00Z",
+  "version": "0.63.0",
+  "generatedAt": "2026-12-21T13:18:42Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -39,7 +39,7 @@
   },
   "craft": {
     "categories": {
-      "mercenary": 155,
+      "mercenary": 178,
       "item": 1774,
       "enhancement": 283,
       "formation": 51,
@@ -123,5 +123,6 @@
   },
   "livePriceSync": "V0.60: jujak-prices v1.0.2 가 도감 개별 품목(item-price) 요청 처리 — 거타 육의전(주작) 정확 일치 품목 최저 매물가·asOf·source 반환. search.js·item-usage.js 가 받은 시세를 DATA.items·snapshotPrices·catalogShop·livePrices·localStorage(jujak-geota-live-items-v1)에 반영해 도감·제작 계산기·드랍 표가 같은 값을 씀. Cloudflare Workers 중계는 거타가 Workers IP 에 403 cf-mitigated:challenge 를 반환해 불가(미배포). 자산 캐시 v=409",
   "designPolish": "V0.61: 카드·패널·표·배지·팝업 표면을 납작한 장부면 + 1px 미세 테두리로 정리(과한 그라데이션·광원·뜬 그림자 제거), 타입 위계·여백·대비 정돈, 고정폭 숫자 정렬 유지. 버튼 누름(scale .98)·뷰 전환·접힘 열림·dialog open/close(@starting-style + allow-discrete)·모바일 드로어(--ease-drawer) 절제된 트랜지션 추가(prefers-reduced-motion 시 전부 꺼짐). 모바일 상단 바 한 줄(제작자 표시는 드로어로 이동), 제작 계산기 중복 인트로를 얇은 안내 띠로 축소, 뱃지·탭 각진 모서리 통일. 기능·데이터·DOM ID·JS 계산 로직 무변경. 자산 캐시 v=410",
-  "craftPriceFix": "V0.62: 통합 제작 계산기 시세 버그 수정 — ① prices-latest.json 을 육의전 전체 매물 목록+용병 거래 목록+이름 검색 재확인으로 전수 보강(품목 4,881·육의전가 1,481, 직전 864) ② 제작 자료 표기 차이 별칭 148건(snapshot.js snapshotAliasKeys) ③ craft.js 레시피 열 때 확장 프로그램(item-price)으로 화면 재료·하위 재료 실시간 시세를 중복 제거·세션 캐시·순차 요청 → rememberLivePrices → gersang:prices 이벤트로 합계·단가·배지 즉시 재계산 ④ 스냅숏 로드 후 열려 있던 계산기 자동 재렌더. 자산 캐시 v=411"
+  "craftPriceFix": "V0.62: 통합 제작 계산기 시세 버그 수정 — ① prices-latest.json 을 육의전 전체 매물 목록+용병 거래 목록+이름 검색 재확인으로 전수 보강(품목 4,881·육의전가 1,481, 직전 864) ② 제작 자료 표기 차이 별칭 148건(snapshot.js snapshotAliasKeys) ③ craft.js 레시피 열 때 확장 프로그램(item-price)으로 화면 재료·하위 재료 실시간 시세를 중복 제거·세션 캐시·순차 요청 → rememberLivePrices → gersang:prices 이벤트로 합계·단가·배지 즉시 재계산 ④ 스냅숏 로드 후 열려 있던 계산기 자동 재렌더. 자산 캐시 v=411",
+  "craftMercenaryFix": "V0.63: 통합 제작 계산기 용병 선행 장수·재료 전수 보강 — 거타 계산기에서만 받아오던 25종(전설장수 7·사흉수 8·신수 6·사룡 4)에 빠진 선행 장수·NPC·장소·조건을 거니버스·거타 도감·거상짱 교차 확인으로 채움. 개량된 장수 8종·전직 몬스터 15종을 레시피로 추가(제작 토글), 명왕 재료 표기 오류(각성궁기→각성 궁기 등)·김유신→대장군김유신·시전 비밀저택→저잣거리 비밀저택 수정. mercenary 155→178종."
 }
