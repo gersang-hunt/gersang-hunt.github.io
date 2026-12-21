@@ -1,6 +1,6 @@
 {
-  "version": "0.60.0",
-  "generatedAt": "2026-12-20T17:43:38Z",
+  "version": "0.61.0",
+  "generatedAt": "2026-12-21T07:12:00Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -94,5 +94,6 @@
     "sources": "거타 편성 API(/api/constants/monster-group 781) + 거타 던전 도감 177곳(813 몬스터) + 거타 S3 monster/ 파일명 확인(단독 몬스터 84·이름 별칭 2)",
     "note": "V0.59: 몬스터 검색 결과(#matches·#dropMatches·#simMatches) 이름 옆 초상화 + 결과가 비워진 뒤 Enter 재조회(requeryGround → /api/search → 정확 일치/첫 결과 loadGroup). 속성별로 그림이 다른 이름(원한신·탄투라카 등)은 '이름|속성' 키 우선, 로드 실패 시 이름 첫 글자 타일. 자산 캐시 v=408"
   },
-  "livePriceSync": "V0.60: jujak-prices v1.0.2 가 도감 개별 품목(item-price) 요청 처리 — 거타 육의전(주작) 정확 일치 품목 최저 매물가·asOf·source 반환. search.js·item-usage.js 가 받은 시세를 DATA.items·snapshotPrices·catalogShop·livePrices·localStorage(jujak-geota-live-items-v1)에 반영해 도감·제작 계산기·드랍 표가 같은 값을 씀. Cloudflare Workers 중계는 거타가 Workers IP 에 403 cf-mitigated:challenge 를 반환해 불가(미배포). 자산 캐시 v=409"
+  "livePriceSync": "V0.60: jujak-prices v1.0.2 가 도감 개별 품목(item-price) 요청 처리 — 거타 육의전(주작) 정확 일치 품목 최저 매물가·asOf·source 반환. search.js·item-usage.js 가 받은 시세를 DATA.items·snapshotPrices·catalogShop·livePrices·localStorage(jujak-geota-live-items-v1)에 반영해 도감·제작 계산기·드랍 표가 같은 값을 씀. Cloudflare Workers 중계는 거타가 Workers IP 에 403 cf-mitigated:challenge 를 반환해 불가(미배포). 자산 캐시 v=409",
+  "designPolish": "V0.61: 카드·패널·표·배지·팝업 표면을 납작한 장부면 + 1px 미세 테두리로 정리(과한 그라데이션·광원·뜬 그림자 제거), 타입 위계·여백·대비 정돈, 고정폭 숫자 정렬 유지. 버튼 누름(scale .98)·뷰 전환·접힘 열림·dialog open/close(@starting-style + allow-discrete)·모바일 드로어(--ease-drawer) 절제된 트랜지션 추가(prefers-reduced-motion 시 전부 꺼짐). 모바일 상단 바 한 줄(제작자 표시는 드로어로 이동), 제작 계산기 중복 인트로를 얇은 안내 띠로 축소, 뱃지·탭 각진 모서리 통일. 기능·데이터·DOM ID·JS 계산 로직 무변경. 자산 캐시 v=410"
 }

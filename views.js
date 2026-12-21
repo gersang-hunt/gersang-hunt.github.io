@@ -44,6 +44,10 @@ function openHuntView(id, writeHistory=true, reveal=false){
  document.getElementById('viewTitle').textContent=title;
  document.getElementById('viewDescription').textContent=description;
  document.title=title+' · 거상 주작';
+ // V0.61: 화면이 바뀐 뒤 제목·설명만 아주 짧게 감속하며 올라오게 한다(CSS .intro.is-switching).
+ document.body.dataset.view=key;
+ const intro=document.querySelector('.intro');
+ if(intro){intro.classList.remove('is-switching');void intro.offsetWidth;intro.classList.add('is-switching');}
  document.dispatchEvent(new CustomEvent('gersang:view',{detail:key}));
  if(writeHistory && location.hash!=='#'+id){
   // V0.58: 팝업·드로어가 깔아 둔 엔트리 위로 이동하면 그 엔트리를 새 뷰 엔트리로 바꿔치기한다.

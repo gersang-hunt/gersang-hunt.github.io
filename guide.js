@@ -41,6 +41,14 @@
     showStep();
   }
   byId('guideStart').addEventListener('click', start);
+  // V0.61: 아주 좁은 화면에서는 상단 바 대신 드로어 안의 버튼으로도 사용 안내를 연다.
+  const navGuide = byId('navGuide');
+  if (navGuide) navGuide.addEventListener('click', () => {
+    // 드로어가 깔아 둔 history 엔트리를 현재 화면 엔트리로 바꿔치기해 뒤로가기와 엇갈리지 않게 닫는다.
+    if (window.gsOverlay) window.gsOverlay.replaceForNavigation(location.hash || '#hunt');
+    byId('navClose')?.click();
+    start();
+  });
   byId('guideNext').onclick = () => {
     if (index === steps.length - 1) dialog.close();
     else { index++; showStep(); }
@@ -53,7 +61,8 @@
     previous.panel.classList.remove('guide-highlight');
     previous = null;
     openHuntView(initialView, false);
-    byId('guideStart').focus({preventScroll:true});
+    const guideTrigger = byId('guideStart');
+    (guideTrigger.offsetParent ? guideTrigger : byId('navGuide'))?.focus({preventScroll:true});
     window.scrollTo({top:initialScroll,behavior:'instant'});
   });
   gsOverlay.closeOnBackdrop(dialog);
