@@ -5,6 +5,7 @@
 // 검색한 편성·도감 품목에서 브라우저로 직접 조회한 값이 우선한다.
 const snapshotFile='prices-latest.json';
 const snapshotPrices=new Map();
+const snapshotAliasKeys=new Set();  // V0.62: 제작 자료 표기 별칭 키(거타 정식 품명이 아니라 라이브 조회 대상에선 뺀다)
 let priceSnapshot=null;
 const snapshotShop=entry=>entry[0]==null?null:entry[1]?Math.floor(entry[0]*1.3):entry[0];
 // V0.60: 확장 프로그램으로 조회한 개별 품목 시세(도감·사냥터 공용)를 기억해 두는 저장소.
@@ -52,8 +53,15 @@ function rememberLivePrices(items, at){
   const entry=[sell==null?null:Number(sell),bonus?1:0,marketValue==null?null:Number(marketValue),stamp];
   store[key]=entry;applyLiveEntry(key,id,entry,stamp);changed++;
  }
- if(changed)saveLiveItemStore(store);
+ if(changed){
+  saveLiveItemStore(store);
+  notifyPriceChange();
+ }
  return changed;
+}
+// V0.62: 시세가 바뀌면 열려 있는 계산기 화면이 다시 계산하도록 알린다.
+function notifyPriceChange(){
+ try{window.dispatchEvent(new CustomEvent('gersang:prices'));}catch{}
 }
 function applyLiveItemMemory(){
  const store=readLiveItemStore(), floor=priceSnapshot?.at||0;
@@ -85,7 +93,14 @@ function applySnapshot(data){
   livePrices.set(id,at);
   applied++;
  }
- priceSnapshot={at,applied,total:snapshotPrices.size,server:data.server?.name||'주작',groups:data.groups||null};
+ // V0.62: 제작 자료 표기 차이(예: '화룡불꽃' ↔ '화룡의불꽃') 별칭 — 정식 품명의 시세를 별칭 이름으로도 찾게 한다.
+ for(const [alias,target] of Object.entries(data.aliases||{})){
+  if(typeof alias!=='string'||typeof target!=='string')continue;
+  const key=canon(alias), entry=snapshotPrices.get(canon(target));
+  if(!entry)continue;
+  snapshotPrices.set(key,entry);snapshotAliasKeys.add(key);
+ }
+ priceSnapshot={at,applied,total:snapshotPrices.size,server:data.server?.name||'주작',groups:data.groups||null,aliases:snapshotAliasKeys.size};
  window.priceSnapshot=priceSnapshot;
  return applied;
 }
@@ -99,4 +114,5 @@ function applySnapshot(data){
  let remembered=0;
  try{remembered=applyLiveItemMemory();}catch{}
  if((applied||remembered) && typeof render==='function')render();
+ if(applied||remembered)notifyPriceChange();
 })();

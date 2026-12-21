@@ -74,6 +74,78 @@
     return { shop, market, snap: !!snap, live, id };
   }
 
+  /* ---------- V0.62: 확장 프로그램(jujak-prices) 실시간 시세 ----------
+     레시피를 열면 지금 화면에 보이는 재료(하위 재료 포함)를 확장 프로그램에 하나씩 요청해
+     받은 값을 rememberLivePrices 로 반영하고 합계·단가·배지를 다시 그린다.
+     같은 품목은 세션에서 한 번만, 한 번에 하나씩 순서대로 요청한다. */
+  const liveAsked = new Set();
+  let liveQueue = [], liveRunning = false, liveRenderTimer = 0;
+
+  function liveExtension() {
+    const ext = document.documentElement.dataset.jujakPrices;
+    return ext && window.chrome?.runtime?.sendMessage ? ext : null;
+  }
+
+  function liveEligible(name) {
+    const raw = String(name || '').trim();
+    if (!raw || /^(\d+)억\s*지전$/.test(raw)) return false;
+    const key = typeof canon === 'function' ? canon(raw) : raw;
+    try {
+      /* 제작 자료 표기 별칭은 거타에 같은 이름이 없어 조회하면 '매물 없음'으로 덮어쓸 수 있다. */
+      if (typeof snapshotAliasKeys !== 'undefined' && snapshotAliasKeys.has(key)) return false;
+      /* 거타 정식 품명(스냅숏에 있는 이름)만 조회한다. */
+      return typeof snapshotPrices !== 'undefined' && snapshotPrices.has(key);
+    } catch { return false; }
+  }
+
+  function requestLivePrices(names) {
+    if (!liveExtension()) return;
+    let queued = false;
+    for (const name of names) {
+      if (!name) continue;
+      const key = typeof canon === 'function' ? canon(name) : name;
+      if (liveAsked.has(key) || !liveEligible(name)) continue;
+      liveAsked.add(key);
+      liveQueue.push(name);
+      queued = true;
+    }
+    if (queued) pumpLivePrices();
+  }
+
+  async function pumpLivePrices() {
+    if (liveRunning) return;
+    const ext = liveExtension();
+    if (!ext) { liveQueue = []; return; }
+    liveRunning = true;
+    try {
+      while (liveQueue.length) {
+        const name = liveQueue.shift();
+        let quote = null;
+        try { quote = await chrome.runtime.sendMessage(ext, { type: 'item-price', name }); }
+        catch { quote = null; }
+        if (quote && !quote.error && quote.amount !== undefined) {
+          const at = Date.parse(quote.asOf || quote.at) || Date.now();
+          if (typeof rememberLivePrices === 'function') {
+            rememberLivePrices([{ name, market: quote.amount == null ? null : Number(quote.amount) }], at);
+          }
+        }
+        /* 거타 서버에 부담을 주지 않도록 품목 사이를 조금 띄운다. */
+        await new Promise(resolve => setTimeout(resolve, 160));
+      }
+    } finally { liveRunning = false; }
+  }
+
+  function scheduleLiveRender() {
+    clearTimeout(liveRenderTimer);
+    liveRenderTimer = setTimeout(() => {
+      if (!state.data) return;
+      if (state.editing) { scheduleLiveRender(); return; }  /* 단가 입력 중이면 잠시 미룬다 */
+      if (state.info && $c('craftInfoDialog')?.open) openEntryInfo(state.info.entry, state.info.cat, true);
+      render();
+    }, 300);
+  }
+  window.addEventListener('gersang:prices', () => { if (state.data) scheduleLiveRender(); });
+
   /* ---------- 아이템 아이콘: 도감(item-usage.js)과 같은 자료 ----------
      V0.52: 정확한 이름을 먼저 찾고, 앞 단어 떼기는 마지막 fallback으로만 쓴다.
      ('각성 증장천왕'에서 '각성 '을 먼저 떼어 일반 증장천왕 이미지가 나오던 문제) */
@@ -647,9 +719,11 @@
     else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
   }
 
-  function openEntryInfo(entry, cat) {
+  function openEntryInfo(entry, cat, refresh = false) {
     const dlg = $c('craftInfoDialog');
     if (!dlg || !entry) return;
+    state.info = { entry, cat };
+    requestLivePrices((entry.mats || []).filter(([n]) => !(entry.levelOnly || []).includes(n)).map(([n]) => n));
     const catLabel = state.data?.categories.find(c => c.id === cat)?.label || '';
     $c('craftInfoTitle').textContent = entry.name;
     $c('craftInfoGround').textContent = [catLabel, entry.group].filter(Boolean).join(' · ');
@@ -766,8 +840,10 @@
       };
     }
     if (!dlg.open) { dlg.showModal(); gsOverlay.push('craft', () => dlg.close()); }
-    const scroller = dlg.querySelector('.usage-scroll');
-    if (scroller) scroller.scrollTop = 0;
+    if (!refresh) {
+      const scroller = dlg.querySelector('.usage-scroll');
+      if (scroller) scroller.scrollTop = 0;
+    }
   }
 
   function renderItemCard(entry) {
@@ -965,6 +1041,8 @@
   }
 
   function renderMats(entry) {
+    /* V0.62: 지금 보이는 재료들의 실시간 시세를 확장 프로그램에 요청한다. */
+    requestLivePrices((entry.mats || []).filter(([name]) => !(entry.levelOnly || []).includes(name)).map(([name]) => name));
     const wrap = el('div', null, 'craft-mats');
     const head = el('div', null, 'craft-mats-head');
     const h4 = el('h4', '필요 재료');
@@ -1005,6 +1083,7 @@
         flatten(name, Number(st.q) || 0, new Set([entry.name]), flat, 0, new Set(entry.levelOnly || []));
       }
       const rows = [...flat.values()].filter(r => r.qty > 0).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0));
+      requestLivePrices(rows.map(r => r.name));
       const box = el('div', null, 'craft-flat');
       box.append(el('h4', '기본 재료 합계'));
       const list2 = el('div', null, 'craft-mat-list craft-flat-list');
@@ -1174,7 +1253,7 @@
   if (infoClose && infoDialog) infoClose.onclick = () => infoDialog.close();
   if (infoDialog) {
     // V0.58: ✕·ESC·배경 클릭·'계산기에서 열기'로 닫혔을 때만 남은 history 엔트리 정리(뒤로가기로 닫히면 할 일 없음)
-    infoDialog.addEventListener('close', () => gsOverlay.close('craft'));
+    infoDialog.addEventListener('close', () => { state.info = null; gsOverlay.close('craft'); });
     gsOverlay.closeOnBackdrop(infoDialog);
   }
 

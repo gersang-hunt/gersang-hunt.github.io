@@ -1,6 +1,6 @@
 {
-  "version": "0.61.0",
-  "generatedAt": "2026-12-21T07:12:00Z",
+  "version": "0.62.0",
+  "generatedAt": "2026-12-21T12:55:00Z",
   "confirmedUseKeys": 9638,
   "files": [
     "api-core.js",
@@ -52,21 +52,48 @@
     "source": "거니버스·거타 + 거상짱(전설장수·각성·개조 전용템, 진법·진형, 탈것, 별자리) + 지플릭스(진법표·승마술)"
   },
   "priceSnapshot": {
-    "updatedAt": "2026-12-20T17:41:52Z",
-    "yukeuijeonItems": 884,
-    "items": 4615,
+    "updatedAt": "2026-12-21T12:47:12Z",
+    "yukeuijeonItems": 1481,
+    "items": 4881,
     "yukeuijeonSource": "https://geota.co.kr/gersang/yukeuijeon/2",
     "groups": {
       "total": 781,
       "refreshed": 779,
       "failed": 2
     },
-    "yukeuijeonSupplement": {
-      "at": "2026-12-20T17:43:14Z",
-      "checked": 120,
-      "recovered": 27,
-      "noListing": 93,
-      "note": "편성 가격표에서 null 로 온 이전 스냅숏 품목 120개를 주작 육의전에서 직접 조회 — 27개 회복, 93개는 매물 없음(단가 미확인)"
+    "marketListing": {
+      "note": "V0.62: 거타 육의전(주작) 전체 품목 매물 목록(category=item, 가격 오름차순, 전 페이지)과 용병 거래 목록(category=unit)을 읽어 품목별 실제 최저가를 채움. 페이지마다 createdAt 스냅숏 시각을 검증해 조회 도중 스냅숏이 바뀐 페이지는 다시 읽음.",
+      "itemSnapshotAt": "2026-12-21T21:34:39",
+      "itemPages": 661,
+      "itemRows": 6607,
+      "itemNames": 1419,
+      "unitSnapshotAt": "2026-12-21T21:35:10",
+      "unitPages": 21,
+      "unitRows": 207,
+      "unitNames": 62,
+      "stalePages": 0
+    },
+    "verifySearch": {
+      "note": "목록 스냅숏에 안 잡힌 제작 재료·결과 품목을 거타 육의전 이름 검색(itemName=…)으로 하나씩 재확인(이름이 정확히 같은 행만 최저가 사용)",
+      "checked": 1565,
+      "found": 0,
+      "failed": 0
+    },
+    "aliases": 148,
+    "aliasNote": "V0.62: 제작 자료 표기가 거타 정식 품명과 다른데('의'·괄호·기호·+5 위치 등) 이름 대조로 유일하게 이어지는 148건을 aliases[표기]=정식품명 으로 기록(snapshot.js 가 별칭 키로 같은 시세를 조회)",
+    "changesFromPrevious": {
+      "itemsBefore": 4618,
+      "itemsAfter": 4881,
+      "marketBefore": 864,
+      "marketAfter": 1481,
+      "newlyFilledMarket": 673,
+      "newItemEntries": 270,
+      "priceChanged": 550,
+      "marketLostNoListing": 56,
+      "craftNamesCanonical": 3341,
+      "craftMarketBefore": 506,
+      "craftMarketAfter": 851,
+      "craftMarketByAlias": 30
     }
   },
   "iconEntries": 12837,
@@ -95,5 +122,6 @@
     "note": "V0.59: 몬스터 검색 결과(#matches·#dropMatches·#simMatches) 이름 옆 초상화 + 결과가 비워진 뒤 Enter 재조회(requeryGround → /api/search → 정확 일치/첫 결과 loadGroup). 속성별로 그림이 다른 이름(원한신·탄투라카 등)은 '이름|속성' 키 우선, 로드 실패 시 이름 첫 글자 타일. 자산 캐시 v=408"
   },
   "livePriceSync": "V0.60: jujak-prices v1.0.2 가 도감 개별 품목(item-price) 요청 처리 — 거타 육의전(주작) 정확 일치 품목 최저 매물가·asOf·source 반환. search.js·item-usage.js 가 받은 시세를 DATA.items·snapshotPrices·catalogShop·livePrices·localStorage(jujak-geota-live-items-v1)에 반영해 도감·제작 계산기·드랍 표가 같은 값을 씀. Cloudflare Workers 중계는 거타가 Workers IP 에 403 cf-mitigated:challenge 를 반환해 불가(미배포). 자산 캐시 v=409",
-  "designPolish": "V0.61: 카드·패널·표·배지·팝업 표면을 납작한 장부면 + 1px 미세 테두리로 정리(과한 그라데이션·광원·뜬 그림자 제거), 타입 위계·여백·대비 정돈, 고정폭 숫자 정렬 유지. 버튼 누름(scale .98)·뷰 전환·접힘 열림·dialog open/close(@starting-style + allow-discrete)·모바일 드로어(--ease-drawer) 절제된 트랜지션 추가(prefers-reduced-motion 시 전부 꺼짐). 모바일 상단 바 한 줄(제작자 표시는 드로어로 이동), 제작 계산기 중복 인트로를 얇은 안내 띠로 축소, 뱃지·탭 각진 모서리 통일. 기능·데이터·DOM ID·JS 계산 로직 무변경. 자산 캐시 v=410"
+  "designPolish": "V0.61: 카드·패널·표·배지·팝업 표면을 납작한 장부면 + 1px 미세 테두리로 정리(과한 그라데이션·광원·뜬 그림자 제거), 타입 위계·여백·대비 정돈, 고정폭 숫자 정렬 유지. 버튼 누름(scale .98)·뷰 전환·접힘 열림·dialog open/close(@starting-style + allow-discrete)·모바일 드로어(--ease-drawer) 절제된 트랜지션 추가(prefers-reduced-motion 시 전부 꺼짐). 모바일 상단 바 한 줄(제작자 표시는 드로어로 이동), 제작 계산기 중복 인트로를 얇은 안내 띠로 축소, 뱃지·탭 각진 모서리 통일. 기능·데이터·DOM ID·JS 계산 로직 무변경. 자산 캐시 v=410",
+  "craftPriceFix": "V0.62: 통합 제작 계산기 시세 버그 수정 — ① prices-latest.json 을 육의전 전체 매물 목록+용병 거래 목록+이름 검색 재확인으로 전수 보강(품목 4,881·육의전가 1,481, 직전 864) ② 제작 자료 표기 차이 별칭 148건(snapshot.js snapshotAliasKeys) ③ craft.js 레시피 열 때 확장 프로그램(item-price)으로 화면 재료·하위 재료 실시간 시세를 중복 제거·세션 캐시·순차 요청 → rememberLivePrices → gersang:prices 이벤트로 합계·단가·배지 즉시 재계산 ④ 스냅숏 로드 후 열려 있던 계산기 자동 재렌더. 자산 캐시 v=411"
 }
