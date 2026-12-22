@@ -95,13 +95,16 @@ function details(place, conditions) {
     const auction = Object.hasOwn(edit,'m') ? edit.m : (livePrices.has(id)?baseMarket:baseMarket ?? estimate?.market ?? null);
     const market = edit.ignore ? null : auction;
     const preset = DATA.defaults[name] || (place.rankPrices && modes.get(canon(name))) || previousLabels[fixed] || 'a';
-    const method = edit.mode || preset;
-    // 정적 목록(drop-sources.js)이 뒤처져도 실제 사용처 자료로 다시 확인한다(V0.56).
-    const zeroUses=!confirmedUseKeys.has(useKey(name)) && !(window.__gersangHasDomesticUse && window.__gersangHasDomesticUse(name));
+    // 정적 목록(drop-sources.js)이 뒤처지거나 해외 참고만 포함된 경우 실제 국내 사용처 자료로 다시 판정한다(V0.65).
+    const hasUse = window.__gersangHasDomesticUse
+      ? (window.__gersangHasDomesticUse(name) || extraUses.has(useKey(name)))
+      : confirmedUseKeys.has(useKey(name));
+    const zeroUses = !hasUse;
+    const ring = type==='r';
+    const method = edit.mode || (zeroUses && !ring && shop!=null ? 's' : preset);
     const auctionWins = !zeroUses && market!=null && (shop==null || (premium===0 ? market>shop : market*100>=shop*(100+premium)));
     const applied = method==='a' ? (auctionWins ? 'm':'s') : method;
     const price = applied==='u' ? edit.u : applied==='m' ? market : applied==='w' ? (edit.w ?? shop) : shop;
-    const ring = type==='r';
     const high = ring || (market!=null && market>=1e7);
     const unavailable = type==='x';
     let quantity=0, log=0;
@@ -120,7 +123,7 @@ function details(place, conditions) {
     const income = unavailable || price==null ? 0 : quantity*price;
     // V0.57: '(솔로사냥)' 표기는 같은 품목의 솔로사냥 확률 행이다(profile[3]=1).
     const soloOdds = profile.some(entry => entry[3] === 1);
-    return {id,name,profile,rolls,packTrials,monsterNames,shop,auction,unknown,exactQuantity,shopDefault:zeroUses && method==='a',preset,edit,applied,price,ring,high,quantity,log,income,unavailable,soloOdds};
+    return {id,name,profile,rolls,packTrials,monsterNames,shop,auction,unknown,exactQuantity,shopDefault:zeroUses && !edit.mode && !ring && applied==='s',preset,edit,applied,price,ring,high,quantity,log,income,unavailable,soloOdds};
   });
   const totals = {total:0,regular:0,highLog:0,ringLog:0,pending:0,s:0,m:0,w:0,u:0};
   for(const row of rows) {

@@ -4,10 +4,22 @@
 
 주작 서버 사냥터 기대 매출·드랍 확률을 비교하는 정적 웹앱입니다.
 
-- 빌드: V0.64 (2026-12-22 갱신, build-manifest.json 참조)
+- 빌드: V0.65 (2026-12-22 갱신, build-manifest.json 참조)
 - 구성: `index.html` + JS/CSS/데이터 파일 일체, 추가 서버 없이 동작
 - 갱신: 새 빌드 파일을 이 저장소 `main` 브랜치에 푸시하면 Pages가 자동 재배포
 - 화면: 예상수익 · 드랍 품목 · 아이템 도감 · 드랍템 사냥터 찾기 · 사냥터 순위 · 모의 사냥 · 실측 기록 · 설정
+
+## 국내 사용처 0건 품목 기본 상재가 적용 수정 (V0.65)
+
+- **제보**: `태초의 도올` 드랍 품목 중 `바람을 일으키는 꼬리`처럼 국내 사용처가 없는데도 육의전 호가가 상재가보다 높으면 기본 단가가 육의전가로 선택되는 현상.
+- **원인**:
+  1. `app.js`가 정적 목록 `confirmedUseKeys`(9,638키)에 포함돼 있으면 `__gersangHasDomesticUse(name)`가 `false`여도 사용처가 있는 것으로 취급했는데, `confirmedUseKeys`에는 `gersang-item-usage-audit.csv` 기준 **해외 참고만 확인 / 국내 사용처 0건인 705키**(`바람을 일으키는 꼬리` 포함)가 남아 있었습니다.
+  2. `DATA.defaults`(`data.js`)에 `바람을 일으키는 꼬리: "m"`이 하드코딩돼 있어 `method === 'a'`일 때만 동작하던 `zeroUses` 분기를 우회하고 있었습니다.
+- **수정**:
+  - `app.js`: `window.__gersangHasDomesticUse`가 로드된 경우 이를 우선 기준으로 `zeroUses`를 판정(`extraUses` 포함)하고, 사용자가 수동 변경(`edit.mode`)하지 않은 경우 `zeroUses && !ring && shop != null`이면 `preset`이 `'m'`이어도 **상재가(`'s'`)**를 기본 적용하며 `국내 사용처 0건 · 기본 상재` 배지를 표시합니다.
+  - `data.js`: `DATA.defaults`에서 `바람을 일으키는 꼬리: "m"` 제거.
+  - 자산 캐시 `?v=414`, `build-manifest.json` `0.65.0` 갱신.
+- 상세: `notes/v065-zero-use-shop-default.md`.
 
 ## 드랍 확률 누락 복구 · 거니버스 도감 링크 보강 (V0.64)
 
