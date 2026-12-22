@@ -4,7 +4,7 @@
 
 주작 서버 사냥터 기대 매출·드랍 확률을 비교하는 정적 웹앱입니다.
 
-- 빌드: V0.66 (2026-12-23 갱신, build-manifest.json 참조)
+- 빌드: V0.66.1 (2026-12-23 갱신, build-manifest.json 참조)
 - 구성: `index.html` + JS/CSS/데이터 파일 일체, 추가 서버 없이 동작
 - 갱신: 새 빌드 파일을 이 저장소 `main` 브랜치에 푸시하면 Pages가 자동 재배포
 - 화면: 예상수익 · 드랍 품목 · 아이템 도감 · 드랍템 사냥터 찾기 · 사냥터 순위 · 모의 사냥 · 실측 기록 · 설정
@@ -13,7 +13,7 @@
 
 - **변경**: 사이트 전체 기본 글꼴(`--font`)을 `Paperlogy`(400 Regular · 500 Medium · 600 SemiBold · 700 Bold · 800 ExtraBold)로 적용했습니다.
 - **구성**: `fonts/Paperlogy-{4Regular,5Medium,6SemiBold,7Bold,8ExtraBold}.ttf` 추가 및 `style.css` `@font-face` (`font-display: swap`) 등록.
-- 자산 캐시 `?v=416`, `build-manifest.json` `0.66.0` 갱신. 상세: `notes/v066-paperlogy-font.md`.
+- 자산 캐시 `?v=417`, `build-manifest.json` `0.66.1` 갱신 (통합 제작 계산기 `.craft-results` 항목 칸 좌우 폭 확장으로 용병 이름·태그 한 줄 정렬). 상세: `notes/v066-paperlogy-font.md`.
 
 ## 국내 사용처 0건 품목 기본 상재가 적용 수정 (V0.65)
 
