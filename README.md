@@ -4,7 +4,7 @@
 
 주작 서버 사냥터 기대 매출·드랍 확률을 비교하는 정적 웹앱입니다.
 
-- 빌드: V0.65 (2026-12-22 갱신, build-manifest.json 참조)
+- 빌드: V0.65.1 (2026-12-22 갱신, build-manifest.json 참조)
 - 구성: `index.html` + JS/CSS/데이터 파일 일체, 추가 서버 없이 동작
 - 갱신: 새 빌드 파일을 이 저장소 `main` 브랜치에 푸시하면 Pages가 자동 재배포
 - 화면: 예상수익 · 드랍 품목 · 아이템 도감 · 드랍템 사냥터 찾기 · 사냥터 순위 · 모의 사냥 · 실측 기록 · 설정
@@ -18,7 +18,8 @@
 - **수정**:
   - `app.js`: `window.__gersangHasDomesticUse`가 로드된 경우 이를 우선 기준으로 `zeroUses`를 판정(`extraUses` 포함)하고, 사용자가 수동 변경(`edit.mode`)하지 않은 경우 `zeroUses && !ring && shop != null`이면 `preset`이 `'m'`이어도 **상재가(`'s'`)**를 기본 적용하며 `국내 사용처 0건 · 기본 상재` 배지를 표시합니다.
   - `data.js`: `DATA.defaults`에서 `바람을 일으키는 꼬리: "m"` 제거.
-  - 자산 캐시 `?v=414`, `build-manifest.json` `0.65.0` 갱신.
+  - `item-usage.js` (V0.65.1): 전체 품목 도감 팝업에서 `api-core.js`의 정적 11/24 시세(`asOf: null`)가 `prices-latest.json` 최신 스냅숏 시세를 덮어쓰던 우선순위 버그 수정 (`족쇄 달린 송곳니` `780,000` → `990,000`).
+  - 자산 캐시 `?v=415`, `build-manifest.json` `0.65.1` 갱신.
 - 상세: `notes/v065-zero-use-shop-default.md`.
 
 ## 드랍 확률 누락 복구 · 거니버스 도감 링크 보강 (V0.64)

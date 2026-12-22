@@ -313,18 +313,22 @@
  function paintPrices(row,catalog,prices) {
   const box=$('usagePrices');box.hidden=false;box.replaceChildren();
   const listing=prices?.listing;
+  const liveListing=listing && listing.asOf ? listing : null;
   const base=$('bonus').value==='0';
   const id=ids.get(canon(row.name)),local=id==null?null:DATA.items[id];
   const exactLocal=local && useKey(local[0])===useKey(row.name);
   const stored=snapOf(row.name);
+  const hasSnapshot=snapshotPrices.has(canon(row.name));
   const shop=catalog?((base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null)??stored.shop):row.shop;
   const importedMarket=exactLocal && livePrices.has(id)?local[2]:null;
-  const market=catalog?(listing?listing.amount:(importedMarket??(exactLocal?local[2]:null)??stored.market)):row.auction;
+  const fallbackMarket=hasSnapshot?stored.market:((exactLocal?local[2]:null)??listing?.amount??null);
+  const market=catalog?(liveListing?liveListing.amount:(importedMarket??fallbackMarket)):row.auction;
   for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
-   const part=element('div');part.append(element('small',label),element('strong',row.unavailable?'거래불가':value==null?(catalog&&listing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
-   if(catalog && mode==='m' && (listing||market!=null)){
-    const time=listing?.asOf?new Date(listing.asOf):(stored.at?new Date(stored.at):null);
-    part.append(element('small',(listing?.source||'계산기에 저장된 시세')+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
+   const part=element('div');part.append(element('small',label),element('strong',row.unavailable?'거래불가':value==null?(catalog&&liveListing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
+   if(catalog && mode==='m' && (liveListing||market!=null)){
+    const srcLabel=liveListing?.source||(stored.at?'저장된 주작 시세':(listing?.source||'계산기에 저장된 시세'));
+    const time=liveListing?.asOf?new Date(liveListing.asOf):(stored.at?new Date(stored.at):null);
+    part.append(element('small',srcLabel+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
    }
    box.append(part);
   }
