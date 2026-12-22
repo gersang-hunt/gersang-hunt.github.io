@@ -368,6 +368,7 @@
    const data=await response.json();
    if(dialog.open&&token===ticket){
     paintPrices(row,fromCatalog,data.prices);
+    if(Array.isArray(data.links)&&data.links.length)paintLinks(data.links);
     if(!src && data.image){icon.hidden=false;icon.src=data.image;}
     if(data.rows.length && !confirmedUseKeys.has(useKey(row.name))){
      recordItemUse(row.name);render();

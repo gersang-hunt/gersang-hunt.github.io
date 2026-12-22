@@ -716,6 +716,7 @@
     const hit = entryIndexFor(name);
     if (hit) { openEntryInfo(hit.entry, hit.cat); return; }
     if (typeof window.openItemUsage === 'function') window.openItemUsage(name);
+    else if (typeof itemReferenceLinks === 'function') window.open(itemReferenceLinks(name)[0][1], '_blank', 'noopener');
     else window.open('https://gerniverse.app/item/' + encodeURIComponent(name), '_blank', 'noopener');
   }
 
@@ -873,6 +874,7 @@
     codex.type = 'button';
     codex.onclick = () => {
       if (typeof window.openItemUsage === 'function') window.openItemUsage(entry.name);
+      else if (typeof itemReferenceLinks === 'function') window.open(itemReferenceLinks(entry.name)[0][1], '_blank', 'noopener');
       else window.open('https://gerniverse.app/item/' + encodeURIComponent(entry.name), '_blank', 'noopener');
     };
     tools.append(codex);
