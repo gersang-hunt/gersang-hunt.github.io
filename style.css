@@ -4,6 +4,42 @@
    V0.61: 표면·테두리·타입 위계를 정리하고 절제된 동작(ease-out 감속)을 붙였다.
    ========================================================================== */
 
+@font-face {
+  font-family: "Paperlogy";
+  src: url("fonts/Paperlogy-4Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: url("fonts/Paperlogy-5Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: url("fonts/Paperlogy-6SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: url("fonts/Paperlogy-7Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Paperlogy";
+  src: url("fonts/Paperlogy-8ExtraBold.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
@@ -52,7 +88,7 @@
   --dur-fast: 120ms;
   --dur: 180ms;
   --dur-slow: 260ms;
-  --font: "Pretendard Variable", Pretendard, SUIT, "Apple SD Gothic Neo",
+  --font: "Paperlogy", "Pretendard Variable", Pretendard, SUIT, "Apple SD Gothic Neo",
     "Malgun Gothic", "Noto Sans KR", system-ui, -apple-system, sans-serif;
 }
 
