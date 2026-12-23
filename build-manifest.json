@@ -1,6 +1,6 @@
 {
-  "version": "0.69.0",
-  "generatedAt": "2026-12-23T15:35:00Z",
+  "version": "0.70.0",
+  "generatedAt": "2026-12-23T16:12:00Z",
   "confirmedUseKeys": 9671,
   "files": [
     "api-core.js",
@@ -132,5 +132,6 @@
   "fontUpdate": "V0.66: 웹페이지 기본 글꼴을 Paperlogy(페이퍼로지 400~800, fonts/Paperlogy-*.ttf)로 변경. V0.66.1: 통합 제작 계산기(.craft-results) 항목 칸 폭을 넓혀 이름·분류 태그 줄바꿈 어긋남 정리. 자산 캐시 v=417",
   "clientTablesEnrichment": "V0.67: 거상 공식 클라이언트 핵심 테이블(0730_유닛ID마스터·0942_NPC제작레시피·0959_제작메뉴분류·0946_아이템·1066_캐릭터목록·아이템_ID_전체) 교차 대조 및 대규모 보강 — ① rates 숫자 코드 25건(<영민한> 고급쌍인궁·북두칠성 사천왕 방어구 12종) 품명 복구 ② 태초의궁기(水) <신비한> 강화된 고급 월장석(0.003%) 추가, 백영록-사망시 주변 회복 중복 행 제거, rateRows() -변신전 매칭 보완으로 원한신·원망신·절망신 12종 드랍 복구 ③ confirmedXp 51→1,563종 확충(781편성 경험치 자동 계산 46→669개) ④ 반지 제조서 4종 등 상재가 8건 복구 ⑤ 제작 수수료 27건 보완(진각 명왕장 1천만→1억 등) 및 공식 레시피 28종 추가(1,774→1,802종, 무결성 오류/순환/중복 0건) ⑥ 비이벤트 국내 퀘스트 사용처 134건 추가. V0.67.1: 거상짱 원문 오기로 usageData 4곳에 들어가 있던 '다문천왕의 반지'를 정식 품명 '다문천왕의 가락지'로 교정. 자산 캐시 v=419",
   "dropMonsterPortraitsFix": "V0.68: 아이템 도감(#usageDialog) 획득처 드랍 몬스터 초상화 전수 복구 — ① item-usage.js .drop-card 가 외부 핫링크 차단(HTTP 403/ERR_BLOCKED_BY_ORB)되는 cdn.gerniverse.app URL 보다 monsterPortrait(m.name)(거타 S3 초상화) 및 static.gerinee.com 이미지를 우선 사용하도록 후보 체인 구성(몬스터 도감 직접 검색 시 #usageIcon 헤더 초상화도 연결) ② search.js monsterPortrait() 에 속성 미지정 기본명(암무귀·탄투라카·이랑진군·대칸의혼·거미요괴 등) → 속성별 초상화 fallback 추가 ③ monster-images.js 에 누락된 거타 S3 실존 초상화 59키(1,676→1,735키, 암시장·삼발라·광려산 지하신전 및 (强)·(眞)·(扈)·(明)·(暗)·(釀)·鬼 변형 전수 HEAD 200 검증) 추가 → monsterDrops 382/799→798/799(99.9%), 편성 구성원 730/730(100%), 사신의 조각(土) 72/72종 전원 초상화 표시. 자산 캐시 v=420",
-  "themedSearchDropdown": "V0.69: 검색창 자동완성 드롭다운 주작 테마 적용 — 브라우저 OS 기본 <datalist> 팝업으로 노출되던 아이템 도감(#usageQuery)과 드랍템 사냥터 찾기(#goalItem) 자동완성을 다크 도감 테마 커스텀 드롭다운(window.gsSuggest, .gs-suggest)으로 교체(기존 #usageOptions·#goalChoices DOM ID 보존, 나머지 검색칸 autocomplete='off' 추가). 품목·몬스터 아이콘 타일, 공백 무시 검색어 금빛 하이라이트(<mark>), 정확/접두 일치 우선 정렬, 키보드(↑/↓/Enter/Esc/Tab) 및 클릭 즉시 열기·추가 지원, overflow:hidden 클리핑 없는 뷰포트 고정 위치 자동 보정. 자산 캐시 v=421"
+  "themedSearchDropdown": "V0.69: 검색창 자동완성 드롭다운 주작 테마 적용 — 브라우저 OS 기본 <datalist> 팝업으로 노출되던 아이템 도감(#usageQuery)과 드랍템 사냥터 찾기(#goalItem) 자동완성을 다크 도감 테마 커스텀 드롭다운(window.gsSuggest, .gs-suggest)으로 교체(기존 #usageOptions·#goalChoices DOM ID 보존, 나머지 검색칸 autocomplete='off' 추가). 품목·몬스터 아이콘 타일, 공백 무시 검색어 금빛 하이라이트(<mark>), 정확/접두 일치 우선 정렬, 키보드(↑/↓/Enter/Esc/Tab) 및 클릭 즉시 열기·추가 지원, overflow:hidden 클리핑 없는 뷰포트 고정 위치 자동 보정. 자산 캐시 v=421",
+  "clickableDropMonsters": "V0.70: 아이템 도감 획득처 몬스터 카드 클릭 → 몬스터 드랍 품목 이동 및 뒤로가기 복귀 — ① item-usage.js .drop-card 를 클릭 가능한 버튼(.drop-card-btn)으로 전환해 클릭 시 trail·gsOverlay 히스토리를 쌓고 해당 몬스터의 드랍 품목·확률·최신 주작 시세(prices-latest.json 연동) 화면으로 전환, '이전 품목' 또는 브라우저/모바일 뒤로가기로 직전 품목(예: 사신의 조각(風))으로 복귀 ② api-core.js /api/item-usage 에 type=monster & from=<원래품목> 파라미터 추가 — 아이템과 이름이 겹치는 몬스터도 몬스터 도감으로 정확히 열고, 암무귀 등 속성 분리 몬스터는 직전 품목 속성에 맞는 변종(예: 사신의 조각(風)→암무귀(風))을 우선 선택하며, 편성·단독에 없는 던전 몬스터 21종도 monsterDrops 역색인으로 누락 없이 표시 ③ monsterPanel 에 '사냥터 드랍 표·예상수익에서 보기 →' 바로가기 버튼 추가. 자산 캐시 v=422"
 }

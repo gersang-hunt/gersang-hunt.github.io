@@ -41701,14 +41701,14 @@ function craftAuditResponse(url) {
  return Response.json(report, {headers:{'cache-control':'public, max-age=600'}});
 }
 
-async function itemUsageResponse(query) {
+async function itemUsageResponse(query, opts={}) {
  const input = query.trim();
  if (!input || input.length > 100 || (/[\x00-\x1f\\]/.test(input) || (input.includes('/') && !directoryNames.has(usageKey(input)))) || /^\.+$/.test(input)) return Response.json({error:'아이템 이름을 확인해 주세요.'},{status:400});
  const rawKey = usageKey(input);
  const key = rawKey === '[유물]법륜파편(거래불가)' ? '[유물]법륜파편' : usageKey(canonicalItem(input) || input);
- // 아이템이 아니라 몬스터 이름으로 찾은 경우: 출현지·드랍 품목·확률을 바로 보여 준다.
- if (!catalogNames.has(usageKey(input)) && !itemPrices[input] && !directoryNames.has(usageKey(input))) {
-  const monster = await monsterFacts(input);
+ // 아이템이 아니라 몬스터 이름으로 찾은 경우(또는 획득처 몬스터 카드를 직접 누른 경우): 출현지·드랍 품목·확률을 바로 보여 준다.
+ if (opts.type === 'monster' || (!catalogNames.has(usageKey(input)) && !itemPrices[input] && !directoryNames.has(usageKey(input)))) {
+  const monster = await monsterFacts(input, opts.from || '');
   if (monster) return Response.json({monster,rows:[],references:[],monsters:[],knowledge:{},equipment:null,recipe:null,
    prices:{base:null,shop:null,listing:null},image:null,audit:{registered:false},links:itemReferenceLinks(input),live:false},
    {headers:{'cache-control':'public, max-age=120'}});
@@ -41821,39 +41821,79 @@ function rateRows(monster){
 // 거타 편성에 없는 몬스터는 이름으로 검색하면 rates 확률표에서 단독 편성을 만들어 준다.
 const soloIndex=new Map(soloMonsters.map(([name,place,element])=>[norm(name),{name,place,element:element||'NONE'}]));
 // 몬스터 이름으로 품목 도감을 찾았을 때 보여 줄 몬스터 정보(출현지·출현 구성·드랍 품목 확률).
-async function monsterFacts(name){
+async function monsterFacts(name, preferredItem=''){
  const key=norm(name);
  if(!key)return null;
  // V0.57: 화면에서 넘어온 '탄투라카(火)' 같은 속성 표기 이름도 원래 이름으로 찾는다.
  const bare=searchKey(name);
  const elementNames={WIND:'풍',FIRE:'화',WATER:'수',LIGHTNING:'뇌',EARTH:'토',NONE:'무'};
- const solo=soloIndex.get(key)||soloIndex.get(bare);
- let target=null;
- if(solo){
-  target={name:solo.name,location:solo.place||'',element:solo.element,formation:[[displayMonster(solo.name,solo.element),1]],source:'확률표 단독 몬스터'};
- }else{
-  const groups=await list();
-  const group=groups.find(g=>norm(g.name)===key||searchKey(g.name)===bare);
-  if(group){
-   target={name:group.name,location:group.location||'',element:group.elementType,
-    formation:(group.members||[[group.name,1]]).map(([n,c,e])=>[displayMonster(n,e||group.elementType),c||1]),source:'거타 편성'};
-  }else{
-   for(const g of groups){
-    const hit=(g.members||[]).find(m=>norm(m[0])===key||searchKey(m[0])===bare);
-    if(hit){target={name:hit[0],location:g.location||'',element:hit[2]||g.elementType,formation:[[displayMonster(hit[0],hit[2]||g.elementType),1]],group:g.name,source:'거타 편성'};break;}
+ const candidates=[];
+ const groups=await list();
+ for(const g of groups){
+  if(norm(g.name)===key||searchKey(g.name)===bare){
+   candidates.push({rank:norm(g.name)===key?0:1,name:g.name,location:g.location||'',element:g.elementType,
+    formation:(g.members||[[g.name,1]]).map(([n,c,e])=>[displayMonster(n,e||g.elementType),c||1]),
+    groupId:g.id,groupName:g.name,source:'거타 편성'});
+  }
+ }
+ for(const g of groups){
+  for(const m of g.members||[]){
+   if(norm(m[0])===key||searchKey(m[0])===bare){
+    const el=m[2]||g.elementType;
+    candidates.push({rank:norm(m[0])===key?2:3,name:m[0],location:g.location||'',element:el,
+     formation:[[displayMonster(m[0],el),1]],group:g.name,groupId:g.id,groupName:g.name,source:'거타 편성'});
    }
   }
  }
- if(!target)return null;
+ for(const [sn,place,el] of soloMonsters){
+  if(norm(sn)===key||searchKey(sn)===bare){
+   candidates.push({rank:norm(sn)===key?4:5,name:sn,location:place||'',element:el||'NONE',
+    formation:[[displayMonster(sn,el||'NONE'),1]],groupId:'m:'+sn,groupName:sn,source:'확률표 단독 몬스터'});
+  }
+ }
+ let target=null;
+ if(candidates.length){
+  candidates.sort((a,b)=>a.rank-b.rank);
+  if(preferredItem&&candidates.length>1){
+   const prefKey=usageKey(preferredItem);
+   const elTag=String(preferredItem).normalize('NFKC').match(/\(([風火水雷土])\)/);
+   const prefEl=elTag?elementChars[elTag[1]]:null;
+   target=candidates.find(c=>rateRows({name:c.name,elementType:c.element}).some(([,raw])=>usageKey(aliases[raw]||raw)===prefKey||usageKey(raw)===prefKey))
+    ||(prefEl?candidates.find(c=>c.element===prefEl):null)
+    ||candidates[0];
+  }else target=candidates[0];
+ }
+ const dropFromCatalog=(mi)=>{
+  const locIds=new Set(),out=[];
+  for(const [itemName,rows] of Object.entries(monsterDrops.i)){
+   const hit=rows.find(r=>r[0]===mi);
+   if(!hit)continue;
+   for(const li of hit[1]||[])locIds.add(li);
+   const price=itemPrices[itemName]||itemPrices[itemName.replace('(風)','(豊)')]||itemPrices[itemName.replace('(雷)','(雷)')]||null;
+   out.push({name:itemName,chance:null,shop:price?price[0]:null,bonus:price?!!price[1]:false,market:price?price[2]:null,unavailable:/거래불가/.test(itemName)});
+  }
+  return {drops:out.sort((a,b)=>a.name.localeCompare(b.name,'ko')),location:[...locIds].map(i=>monsterDrops.d[i]).filter(Boolean).join(' · ')};
+ };
+ if(!target){
+  const mi=monsterDrops.m.findIndex(m=>norm(m[0])===key||searchKey(m[0])===bare);
+  if(mi<0)return null;
+  const fallback=dropFromCatalog(mi);
+  return {name:monsterDrops.m[mi][0],location:fallback.location,element:'미확인',formation:[[monsterDrops.m[mi][0],1]],
+   group:null,groupId:null,groupName:null,source:'던전 도감',drops:fallback.drops};
+ }
  const rows=rateRows({name:target.name,elementType:target.element});
- const drops=rows.filter(([,raw,weight])=>weight>0&&weight<=100000).map(([,raw,weight])=>{
+ let drops=rows.filter(([,raw,weight])=>weight>0&&weight<=100000).map(([,raw,weight])=>{
   const itemName=aliases[raw]||raw;
-  const price=itemPrices[itemName]||itemPrices[itemName.replace('(風)','(豊)')]||itemPrices[itemName.replace('(雷)','(雷)')]||null;
+  const price=itemPrices[itemName]||itemPrices[itemName.replace('(風)','(豊)')]||itemPrices[itemName.replace('(雷)','(雷)')]||null;
   return {name:itemName,chance:weight/1000,shop:price?price[0]:null,bonus:price?!!price[1]:false,market:price?price[2]:null,
    unavailable:/거래불가/.test(itemName)};
  }).sort((a,b)=>b.chance-a.chance);
+ if(!drops.length){
+  const mi=monsterDrops.m.findIndex(m=>norm(m[0])===norm(target.name)||searchKey(m[0])===bare);
+  if(mi>=0)drops=dropFromCatalog(mi).drops;
+ }
  return {name:displayMonster(target.name,target.element),location:target.location,element:elementNames[target.element]||'미확인',formation:target.formation,
-  group:target.group||null,source:target.source,drops};
+  group:target.group||null,groupId:target.groupId??null,groupName:target.groupName||null,source:target.source,drops};
 }
 const elementChars={風:'WIND',火:'FIRE',水:'WATER',雷:'LIGHTNING',土:'EARTH',武:'NONE',豊:'WIND'};
 const ELEMENT_CHAR=/^\((?:[風火水雷土木豊武])\)/;
@@ -41983,7 +42023,7 @@ const worker = {async fetch(request){
    return Response.json(q?usageSuggest().filter(n=>usageKey(n).includes(q)).slice(0,24):[]);
   }
   if(path==='/api/craft-audit')return craftAuditResponse(url);
-  if(path==='/api/item-usage')return itemUsageResponse(url.searchParams.get('name')||'');
+  if(path==='/api/item-usage')return itemUsageResponse(url.searchParams.get('name')||'',{type:url.searchParams.get('type')||'',from:url.searchParams.get('from')||''});
   if(path==='/api/item-index')return Response.json(dropIndex(),{headers:{'cache-control':'public, max-age=300'}});
   if(path==='/api/search'){
    const q=plainName(url.searchParams.get('q')||'');

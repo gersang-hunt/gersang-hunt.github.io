@@ -216,11 +216,21 @@
  function monsterPanel(monster){
   const box=element('section',null,'set-panel');
   const head=element('div',null,'set-head');
-  head.append(element('h4','몬스터 정보'),element('span',[monster.element&&monster.element+'속성',monster.source].filter(Boolean).join(' · '),'set-badge'));
+  head.append(element('h4','몬스터 정보'),element('span',[monster.element&&monster.element!=='미확인'&&monster.element+'속성',monster.source].filter(Boolean).join(' · '),'set-badge'));
   box.append(head);
   if(monster.location)box.append(element('p','출현지 · '+monster.location,'usage-note'));
   if(monster.group)box.append(element('p','편성 · '+monster.group,'usage-note'));
   if(monster.formation?.length)box.append(element('p','출현 구성 · '+monster.formation.map(([name,count])=>name+' × '+count).join(', '),'usage-note'));
+  if(monster.groupId!=null && typeof loadGroup==='function'){
+   const jump=element('button','사냥터 드랍 표·예상수익에서 보기 →','monster-ground-btn');
+   jump.type='button';
+   jump.onclick=()=>{
+    dialog.close();
+    loadGroup(monster.groupId,monster.groupName||monster.name,'drops');
+    if(typeof openHuntView==='function')openHuntView('drops',true,true);
+   };
+   box.append(jump);
+  }
   const drops=monster.drops||[];
   const list=element('ul',null,'use-grid');
   for(const drop of drops){
@@ -231,9 +241,12 @@
    next.type='button';next.setAttribute('aria-label',drop.name+' 가격과 사용처 보기');
    next.onclick=()=>{trail.push(current);openItem({name:drop.name},true,true);};
    info.append(next);
-   info.append(element('span',drop.chance.toLocaleString('ko-KR',{maximumFractionDigits:3})+'%', 'use-qty'));
-   const price=drop.unavailable?'거래불가':drop.market?currency.format(drop.market):(drop.shop!=null?currency.format(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):'시세 미확인');
-   info.append(element('small',(drop.market?'육의전 ':'상재 ')+price));
+   info.append(element('span',drop.chance!=null?drop.chance.toLocaleString('ko-KR',{maximumFractionDigits:3})+'%':'확률 미확인', 'use-qty'));
+   const stored=snapOf(drop.name);
+   const mkt=stored.market??drop.market;
+   const shp=stored.shop??(drop.shop!=null?(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):null);
+   const priceText=drop.unavailable?'거래불가':(mkt!=null?'육의전 '+currency.format(mkt)+'냥':(shp!=null?'상재 '+currency.format(shp)+'냥':'시세 미확인'));
+   info.append(element('small',priceText));
    li.append(info);list.append(li);
   }
   box.append(drops.length?list:element('p','확률표에 등록된 드랍 품목이 없어요.','usage-note'));
@@ -279,10 +292,18 @@
    const box=element('section',null,'drop-sources');
    const head=element('div',null,'drop-head');
    head.append(element('h3','획득처 · 드랍 몬스터 '+data.monsters.length+'종'));
-   head.append(element('p','이 몬스터들을 잡으면 얻을 수 있어요. 위치를 눌러 던전을 확인하세요.','usage-note'));
+   head.append(element('p','몬스터 카드를 누르면 해당 몬스터의 드랍 품목과 확률을 볼 수 있어요.','usage-note'));
    const list=element('ul',null,'drop-grid');
+   const parentItemName=current?.row?.name||'';
    for(const m of data.monsters){
     const li=element('li',null,'drop-card');
+    const btn=element('button',null,'drop-card-btn');
+    btn.type='button';
+    btn.setAttribute('aria-label',m.name+' 드랍 품목 보기');
+    btn.onclick=()=>{
+     trail.push(current);
+     openItem({name:m.name,isMonster:true,fromItem:parentItemName},true,true);
+    };
     const portrait=typeof monsterPortrait==='function'?monsterPortrait(m.name):null;
     const rawImgs=[m.image,m.image2].filter(Boolean);
     const primaryImgs=rawImgs.filter(u=>!/cdn\.gerniverse\.app\//.test(u));
@@ -297,13 +318,14 @@
       if(idx<sources.length)pic.src=sources[idx];
       else pic.replaceWith(fallbackTile());
      };
-     li.append(pic);
+     btn.append(pic);
     }
-    else li.append(fallbackTile());
+    else btn.append(fallbackTile());
     const info=element('div',null,'drop-info');
     info.append(element('strong',m.name));
     if(m.location)info.append(element('small',m.location));
-    li.append(info);
+    btn.append(info);
+    li.append(btn);
     list.append(li);
    }
    const wrap=element('div',null,data.monsters.length>12?'drop-scroll':'drop-flat');
@@ -351,16 +373,17 @@
   if(!step)trail.length=0;
   current={row,fromCatalog,kind};
   $('usageBack').hidden=!trail.length;
-  $('usageTitle').textContent=row.name;$('usageGround').textContent=fromCatalog?'전체 품목 도감':activeGround('drops');
+  $('usageTitle').textContent=row.name;$('usageGround').textContent=row.isMonster?'몬스터 도감 · 드랍 품목':(fromCatalog?'전체 품목 도감':activeGround('drops'));
   const nKey=canon(row.name);
-  const hasItemImg=icons.has(row.id)||itemImages.has(nKey)||itemImages.has(nKey.replace(/^(?:옥형|천추|천선|천기|천권|개양|요광|북두칠성)\s*/,'').replace(/^<[^>]+>\s*/,''));
+  const hasItemImg=!row.isMonster&&(icons.has(row.id)||itemImages.has(nKey)||itemImages.has(nKey.replace(/^(?:옥형|천추|천선|천기|천권|개양|요광|북두칠성)\s*/,'').replace(/^<[^>]+>\s*/,'')));
   const earlyPortrait=!hasItemImg&&typeof monsterPortrait==='function'?monsterPortrait(row.name):null;
-  const icon=$('usageIcon'),src=earlyPortrait||iconUrl(row);icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
+  const icon=$('usageIcon'),src=row.isMonster?earlyPortrait:(earlyPortrait||iconUrl(row));icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
   if(src)icon.src=src;else icon.removeAttribute('src');
-  paintPrices(row,fromCatalog,null);
+  if(row.isMonster)$('usagePrices').hidden=true;
+  else paintPrices(row,fromCatalog,null);
   // V0.60: 도감에서 연 품목은 확장 프로그램(jujak-prices 1.0.2+)에 거타 육의전 최저가를 바로 요청한다.
   const ext=document.documentElement.dataset.jujakPrices;
-  const quotePromise=fromCatalog && ext && window.chrome?.runtime?.sendMessage
+  const quotePromise=fromCatalog && !row.isMonster && ext && window.chrome?.runtime?.sendMessage
    ? chrome.runtime.sendMessage(ext,{type:'item-price',name:row.name}).catch(e=>({error:e?.message||String(e)}))
    : null;
   const fromQuote=quote=>!quote || quote.error || quote.amount===undefined ? null : {...quote,amount:quote.amount==null?null:Number(quote.amount),asOf:quote.asOf||quote.at,source:quote.source||'내 브라우저에서 거타 조회'};
@@ -381,10 +404,15 @@
   if(!restoring)gsOverlay.push('usage',step?stepBackByHistory:()=>dialog.close());
   dialog.querySelector('.usage-scroll').scrollTop=0;
   try{
-   const response=await fetch('/api/item-usage?v=362&name='+encodeURIComponent(row.name));
+   const apiUrl='/api/item-usage?v=362&name='+encodeURIComponent(row.name)+(row.isMonster?'&type=monster':'')+(row.fromItem?'&from='+encodeURIComponent(row.fromItem):'');
+   const response=await fetch(apiUrl);
    if(!response.ok)throw Error();
    const data=await response.json();
    if(dialog.open&&token===ticket){
+    if(data.monster?.name){
+     $('usageTitle').textContent=data.monster.name;
+     $('usageGround').textContent='몬스터 도감 · 드랍 품목';
+    }
     paintPrices(row,fromCatalog,data.prices);
     if(Array.isArray(data.links)&&data.links.length)paintLinks(data.links);
     const fallbackIcon=data.image||(data.monster&&typeof monsterPortrait==='function'?monsterPortrait(data.monster.name||row.name,data.monster.element):null);
