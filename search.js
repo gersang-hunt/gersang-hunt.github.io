@@ -228,3 +228,218 @@ async function refreshOldDropData(){
  }
 }
 window.addEventListener('load',refreshOldDropData);
+
+// V0.69: 브라우저 기본 <datalist> 팝업을 대체하는 주작 도감 테마 자동완성 드롭다운.
+window.gsSuggest=(()=>{
+ const KEEP_PREFIX=/^(각성|각성된|무신의|선조의|개량된|어린|상급|중급|하급|최상급|전설|신수|신수부|고대|강화된|세공된|진|眞|무신)$/;
+ const controllers=[];
+ function iconInfo(name){
+  const raw=String(name||'').trim();
+  if(!raw)return {url:null,kind:'item'};
+  if(typeof itemImages!=='undefined'&&itemImages){
+   const noTag=raw.replace(/^<[^>]+>\s*/,'');
+   for(const candidate of [raw,noTag,noTag.replace(/--.*$/,'').replace(/\s*\(솔로사냥\)$/,'').replace(/\(거래불가\)$/,'').replace(/-거래불가$/,'').replace(/\(거불\)$/, '').trim()]){
+    const hit=itemImages.get(canon(candidate));
+    if(hit)return {url:hit,kind:'item'};
+   }
+   const words=noTag.split(/\s+/).filter(Boolean);
+   if(words.length>1&&!KEEP_PREFIX.test(words[0])){
+    const hit=itemImages.get(canon(words.slice(1).join(' ')));
+    if(hit)return {url:hit,kind:'item'};
+   }
+  }
+  const portrait=monsterPortrait(raw);
+  if(portrait){
+   const isItem=typeof ids!=='undefined'&&ids.has(canon(raw));
+   return {url:portrait,kind:isItem?'item':'monster'};
+  }
+  return {url:null,kind:'item'};
+ }
+ function rank(names,rawQuery,limit=24){
+  const q=canon(String(rawQuery||'')).toLowerCase();
+  if(!q)return [];
+  const score=n=>{
+   const k=canon(n).toLowerCase();
+   return k===q?0:k.startsWith(q)?1:2;
+  };
+  return [...names].sort((a,b)=>score(a)-score(b)||a.localeCompare(b,'ko',{numeric:true})).slice(0,limit);
+ }
+ function buildHighlightedLabel(text,rawQuery){
+  const wrap=document.createElement('span');
+  wrap.className='gs-suggest-label';
+  const q=String(rawQuery||'').trim();
+  if(!q){wrap.textContent=text;return wrap;}
+  const lower=text.toLowerCase(),qLower=q.toLowerCase();
+  let start=lower.indexOf(qLower),end=start>=0?start+q.length:-1;
+  if(start<0){
+   const qNorm=q.normalize('NFKC').replace(/[\s_]/g,'').toLowerCase();
+   if(qNorm){
+    let normStr='';
+    const mapStart=[],mapEnd=[];
+    for(let i=0;i<text.length;i++){
+     const ch=text[i].normalize('NFKC').replace(/[\s_]/g,'').toLowerCase();
+     if(!ch)continue;
+     for(let j=0;j<ch.length;j++){normStr+=ch[j];mapStart.push(i);mapEnd.push(i+1);}
+    }
+    const ni=normStr.indexOf(qNorm);
+    if(ni>=0){start=mapStart[ni];end=mapEnd[ni+qNorm.length-1];}
+   }
+  }
+  if(start<0||end<=start){wrap.textContent=text;return wrap;}
+  if(start>0)wrap.append(document.createTextNode(text.slice(0,start)));
+  const mark=document.createElement('mark');
+  mark.textContent=text.slice(start,end);
+  wrap.append(mark);
+  if(end<text.length)wrap.append(document.createTextNode(text.slice(end)));
+  return wrap;
+ }
+ function attach(input,{id,label='추천 목록',actionLabel='선택 ↵',onSelect}){
+  if(!input)return null;
+  const box=document.createElement('div');
+  box.className='gs-suggest';
+  if(id)box.id=id;
+  box.setAttribute('role','listbox');
+  box.hidden=true;
+  const head=document.createElement('div');
+  head.className='gs-suggest-head';
+  const titleEl=document.createElement('span');
+  titleEl.className='gs-suggest-title';
+  const hintEl=document.createElement('span');
+  hintEl.className='gs-suggest-hint';
+  hintEl.textContent='↑↓ 이동 · Enter 확정';
+  head.append(titleEl,hintEl);
+  const listEl=document.createElement('div');
+  listEl.className='gs-suggest-list';
+  box.append(head,listEl);
+  document.body.append(box);
+
+  input.setAttribute('role','combobox');
+  input.setAttribute('aria-autocomplete','list');
+  input.setAttribute('aria-expanded','false');
+  if(id)input.setAttribute('aria-controls',id);
+
+  let items=[],active=-1,holding=false;
+  function position(){
+   if(box.hidden)return;
+   if(!input.isConnected||!input.offsetParent){close();return;}
+   const r=input.getBoundingClientRect();
+   if(!r.width||r.bottom<0||r.top>window.innerHeight){close();return;}
+   const vw=document.documentElement.clientWidth||window.innerWidth,vh=window.innerHeight;
+   const width=Math.min(Math.max(r.width,272),vw-16);
+   const left=Math.max(8,Math.min(r.left,vw-width-8));
+   const below=vh-r.bottom-10,above=r.top-10;
+   box.style.left=Math.round(left)+'px';
+   box.style.width=Math.round(width)+'px';
+   if(below>=175||below>=above){
+    box.style.top=Math.round(r.bottom+6)+'px';
+    box.style.bottom='auto';
+    listEl.style.maxHeight=Math.max(112,Math.min(308,Math.floor(below-34)))+'px';
+   }else{
+    box.style.bottom=Math.round(vh-r.top+6)+'px';
+    box.style.top='auto';
+    listEl.style.maxHeight=Math.max(112,Math.min(308,Math.floor(above-34)))+'px';
+   }
+  }
+  function setActive(index,scroll=false){
+   active=index;
+   const rows=listEl.children;
+   for(let i=0;i<rows.length;i++){
+    const on=i===active;
+    rows[i].classList.toggle('is-active',on);
+    rows[i].setAttribute('aria-selected',String(on));
+   }
+   if(active>=0&&rows[active]){
+    input.setAttribute('aria-activedescendant',rows[active].id);
+    if(scroll)rows[active].scrollIntoView({block:'nearest'});
+   }else input.removeAttribute('aria-activedescendant');
+  }
+  function close(){
+   if(box.hidden)return;
+   box.hidden=true;
+   items=[];
+   active=-1;
+   input.setAttribute('aria-expanded','false');
+   input.removeAttribute('aria-activedescendant');
+  }
+  function pick(index){
+   const chosen=items[index];
+   if(!chosen)return;
+   close();
+   if(typeof onSelect==='function')onSelect(chosen);
+  }
+  function show(names,rawQuery){
+   const ranked=rank(names,rawQuery);
+   if(!ranked.length||document.activeElement!==input){close();return;}
+   items=ranked;
+   active=-1;
+   titleEl.textContent=label+' · '+ranked.length+'건';
+   const baseId=id||('gsSuggest-'+Math.random().toString(36).slice(2,7));
+   listEl.replaceChildren(...ranked.map((name,idx)=>{
+    const row=document.createElement('div');
+    row.className='gs-suggest-item';
+    row.id=baseId+'-'+idx;
+    row.setAttribute('role','option');
+    row.setAttribute('aria-selected','false');
+    const thumb=document.createElement('span');
+    thumb.className='gs-suggest-thumb';
+    thumb.setAttribute('aria-hidden','true');
+    const info=iconInfo(name);
+    const initial=String(name||'').replace(/^<[^>]+>\s*/,'').replace(/^\[[^\]]+\]\s*/,'').trim().slice(0,1)||'?';
+    if(info.url){
+     const img=document.createElement('img');
+     img.src=info.url;img.alt='';img.loading='lazy';img.decoding='async';
+     img.onerror=()=>{img.remove();thumb.classList.add('is-empty');thumb.textContent=initial;};
+     thumb.append(img);
+    }else{
+     thumb.classList.add('is-empty');
+     thumb.textContent=initial;
+    }
+    const meta=document.createElement('span');
+    meta.className='gs-suggest-meta'+(info.kind==='monster'?' is-monster':'');
+    meta.textContent=info.kind==='monster'?'몬스터':actionLabel;
+    row.append(thumb,buildHighlightedLabel(name,rawQuery),meta);
+    row.addEventListener('mousedown',e=>e.preventDefault());
+    row.addEventListener('mouseenter',()=>setActive(idx,false));
+    row.addEventListener('click',()=>pick(idx));
+    return row;
+   }));
+   box.hidden=false;
+   input.setAttribute('aria-expanded','true');
+   input.removeAttribute('aria-activedescendant');
+   listEl.scrollTop=0;
+   position();
+  }
+  box.addEventListener('pointerdown',()=>{holding=true;setTimeout(()=>{holding=false;},250);});
+  input.addEventListener('blur',()=>{setTimeout(()=>{if(!holding&&document.activeElement!==input)close();},120);});
+  input.addEventListener('keydown',e=>{
+   if(box.hidden||!items.length)return;
+   if(e.key==='ArrowDown'){
+    e.preventDefault();
+    setActive(active+1>=items.length?0:active+1,true);
+   }else if(e.key==='ArrowUp'){
+    e.preventDefault();
+    setActive(active<=0?items.length-1:active-1,true);
+   }else if(e.key==='Enter'&&active>=0&&!e.isComposing){
+    e.preventDefault();
+    pick(active);
+   }else if(e.key==='Escape'){
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+   }else if(e.key==='Tab'){
+    close();
+   }
+  });
+  const ctrl={show,close,position,box,input};
+  controllers.push(ctrl);
+  return ctrl;
+ }
+ window.addEventListener('scroll',()=>{for(const c of controllers)c.position();},true);
+ window.addEventListener('resize',()=>{for(const c of controllers)c.position();});
+ document.addEventListener('pointerdown',e=>{
+  for(const c of controllers){
+   if(!c.box.hidden&&e.target!==c.input&&!c.box.contains(e.target))c.close();
+  }
+ });
+ return {attach,closeAll(){for(const c of controllers)c.close();}};
+})();

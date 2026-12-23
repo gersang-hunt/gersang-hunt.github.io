@@ -3085,3 +3085,140 @@ details > summary:active { background-color: rgba(255, 255, 255, .045); }
     font-weight: 650;
   }
 }
+
+/* ==========================================================================
+   V0.69 · 주작 도감 테마 검색 자동완성 드롭다운 (.gs-suggest)
+   ========================================================================== */
+@keyframes gs-suggest-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.gs-suggest {
+  position: fixed;
+  z-index: 95;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, #151c2a 0%, #111621 100%);
+  box-shadow:
+    0 22px 48px -18px rgba(0, 0, 0, .92),
+    0 0 0 1px rgba(242, 184, 102, .08),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
+  animation: gs-suggest-in var(--dur-fast) var(--ease-out);
+}
+.gs-suggest::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold), rgba(232, 90, 71, .6) 52%, transparent 92%);
+  pointer-events: none;
+}
+.gs-suggest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .42rem .72rem .36rem;
+  border-bottom: 1px solid var(--line-soft);
+  background: rgba(11, 16, 25, .65);
+}
+.gs-suggest-title {
+  color: var(--gold);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .01em;
+}
+.gs-suggest-hint {
+  color: var(--muted-dim);
+  font-size: .7rem;
+  font-weight: 500;
+}
+.gs-suggest-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .3rem;
+  display: grid;
+  gap: 2px;
+}
+.gs-suggest-item {
+  display: grid;
+  grid-template-columns: 2.05rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .58rem;
+  padding: .38rem .55rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+.gs-suggest-item:hover,
+.gs-suggest-item.is-active {
+  background: rgba(242, 184, 102, .11);
+  border-color: rgba(242, 184, 102, .34);
+}
+.gs-suggest-thumb {
+  width: 2.05rem;
+  height: 2.05rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: #0b1018;
+  overflow: hidden;
+  flex: none;
+}
+.gs-suggest-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.gs-suggest-thumb.is-empty {
+  color: var(--muted-dim);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.gs-suggest-label {
+  font-size: .89rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+.gs-suggest-item.is-active .gs-suggest-label { color: #fff6e8; }
+.gs-suggest-label mark {
+  background: rgba(242, 184, 102, .18);
+  color: var(--gold-soft);
+  border-radius: 3px;
+  padding: 0 .1em;
+  font-weight: 750;
+}
+.gs-suggest-meta {
+  padding: .12rem .44rem;
+  border: 1px solid rgba(242, 184, 102, .26);
+  border-radius: var(--radius-xs);
+  background: rgba(242, 184, 102, .08);
+  color: var(--gold-soft);
+  font-size: .7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease;
+}
+.gs-suggest-item:hover .gs-suggest-meta,
+.gs-suggest-item.is-active .gs-suggest-meta {
+  opacity: 1;
+}
+.gs-suggest-meta.is-monster {
+  opacity: 1;
+  border-color: rgba(115, 183, 255, .28);
+  background: rgba(115, 183, 255, .09);
+  color: var(--sky);
+}
+@media (max-width: 520px) {
+  .gs-suggest-hint { display: none; }
+  .gs-suggest-item { padding: .44rem .5rem; }
+}

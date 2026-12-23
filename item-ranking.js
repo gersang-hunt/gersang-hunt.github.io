@@ -29,7 +29,6 @@ async function prepareGoals(){
    });
   }
   goalIndex={groups,meta:new Map(meta.map(it=>[it.id,it])),choices};
-  $('goalChoices').replaceChildren(...Array.from(choices.values()).sort((a,b)=>a.localeCompare(b,'ko')).map(name=>new Option(name)));
  })();
  try{await loadingGoals;}finally{loadingGoals=null;}
 }
@@ -42,7 +41,6 @@ function goalNames(){
  for(const group of imported)for(const it of group.items){
   if((it.profile?.length||it.monsterNames?.length)&&!choices.has(canon(it.name))){
    choices.set(canon(it.name),it.name);
-   $('goalChoices').append(new Option(it.name));
   }
  }
  return choices;
@@ -186,10 +184,38 @@ async function runGoalSearch(commit=false){
   updateItemRanking();
  }catch(e){$('goalState').textContent=e.message;$('goalRows').replaceChildren();}
 }
-$('goalForm').onsubmit=e=>{e.preventDefault();runGoalSearch(true);};
-goalField.addEventListener('focus',()=>runGoalSearch());
-goalField.addEventListener('input',()=>runGoalSearch());
-$('goalExample').onclick=()=>{goalField.value='바람의인장, 뇌의인장';runGoalSearch(true);};
+const goalSuggestBox=window.gsSuggest?.attach(goalField,{
+ id:'goalItemSuggest',
+ label:'드랍 품목 추천',
+ actionLabel:'추가 +',
+ onSelect:chosen=>{
+  const parts=goalField.value.split(/[,，;\n]+/).map(s=>s.trim()).filter(Boolean);
+  if(parts.length>1)parts[parts.length-1]=chosen;
+  else parts[0]=chosen;
+  goalField.value=parts.join(', ');
+  runGoalSearch(true);
+ }
+});
+async function refreshGoalSuggest(){
+ const segments=goalField.value.split(/[,，;\n]/);
+ const token=(segments[segments.length-1]||'').trim();
+ if(!token){goalSuggestBox?.close();return;}
+ try{
+  await prepareGoals();
+  const q=canon(token).toLowerCase();
+  if(!q){goalSuggestBox?.close();return;}
+  const matches=[];
+  for(const [k,name] of goalNames()){
+   if(!selectedGoals.has(k)&&k.toLowerCase().includes(q))matches.push(name);
+  }
+  const curSegments=goalField.value.split(/[,，;\n]/);
+  if(((curSegments[curSegments.length-1]||'').trim())===token)goalSuggestBox?.show(matches,token);
+ }catch{}
+}
+$('goalForm').onsubmit=e=>{e.preventDefault();goalSuggestBox?.close();runGoalSearch(true);};
+goalField.addEventListener('focus',()=>{runGoalSearch();if(goalField.value.trim())refreshGoalSuggest();});
+goalField.addEventListener('input',()=>{runGoalSearch();refreshGoalSuggest();});
+$('goalExample').onclick=()=>{goalSuggestBox?.close();goalField.value='바람의인장, 뇌의인장';runGoalSearch(true);};
 $('goalChips').onclick=e=>{const key=e.target.closest('button')?.dataset.remove;if(key){selectedGoals.delete(key);runGoalSearch();}};
 
 for(const id of ['goalOrder','goalElement','goalSale','goalKeep','goalDry'])$(id).addEventListener('change',()=>runGoalSearch());

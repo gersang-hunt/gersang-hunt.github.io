@@ -145,6 +145,7 @@ $('resetConditions').onclick=()=>{
  finishReset('사냥 조건을 1시간 · 시간당 150클릭 · 2부대로 복원했어요.');
 };
 $('resetView').onclick=()=>{
+ window.gsSuggest?.closeAll();
  const view=activeHuntView;
  if(view==='codex'){
   $('usageSearchForm').reset();

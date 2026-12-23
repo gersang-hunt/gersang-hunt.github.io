@@ -407,20 +407,33 @@
   if(trigger){const row=visibleDropRows.get(Number(trigger.dataset.usage));if(row)openItem(row);}
  });
  const query=$('usageQuery'), options=$('usageOptions');
- let timer;
- query.addEventListener('input',()=>{
-  clearTimeout(timer);const term=query.value.trim();options.replaceChildren();if(!term)return;
+ const usageSuggestBox=window.gsSuggest?.attach(query,{
+  id:'usageQuerySuggest',
+  label:'도감 검색 추천',
+  actionLabel:'열기 ↵',
+  onSelect:name=>{query.value=name;openItem({name},true);}
+ });
+ let timer, suggestSeq=0;
+ function requestUsageSuggest(){
+  clearTimeout(timer);
+  const term=query.value.trim();
+  options.replaceChildren();
+  if(!term){usageSuggestBox?.close();return;}
+  const seq=++suggestSeq;
   timer=setTimeout(async()=>{
    try{
     const res=await fetch('/api/item-usage-names?q='+encodeURIComponent(term));
     if(!res.ok)return;
     const names=await res.json();
-    if(query.value.trim()===term)options.replaceChildren(...names.map(name=>{const node=element('option');node.value=name;return node;}));
+    if(seq===suggestSeq && query.value.trim()===term)usageSuggestBox?.show(names,term);
    }catch{}
-  },180);
- });
+  },60);
+ }
+ query.addEventListener('input',requestUsageSuggest);
+ query.addEventListener('focus',()=>{if(query.value.trim())requestUsageSuggest();});
+ $('usageSearchForm').addEventListener('reset',()=>{suggestSeq++;clearTimeout(timer);usageSuggestBox?.close();});
  $('usageSearchForm').addEventListener('submit',event=>{
-  event.preventDefault();const name=query.value.trim();if(name)openItem({name},true);
+  event.preventDefault();usageSuggestBox?.close();const name=query.value.trim();if(name)openItem({name},true);
  });
  const linkedItem=new URLSearchParams(location.search).get('item');
  if(linkedItem?.trim() && linkedItem.length<=100)openItem({name:linkedItem.trim()},true);
