@@ -1,6 +1,7 @@
 const groundFinders = new Map();
 // V0.59: 검색 결과 몬스터 이름 옆 초상화(거타 몬스터 도감 이미지, monster-images.js).
 // 같은 이름이라도 속성별로 그림이 다른 몬스터(원한신·탄투라카 등)는 '이름|속성'(예: 원한신|수) 키를 먼저 찾는다.
+const PORTRAIT_EL_TAGS={풍:'(風)',화:'(火)',수:'(水)',뇌:'(雷)',토:'(土)',무:'(武)'};
 function monsterPortrait(name,element){
  if(typeof monsterImages==='undefined'||!monsterImages||!name)return null;
  const key=canon(name);
@@ -8,10 +9,18 @@ function monsterPortrait(name,element){
  const direct=monsterImages.get(key);
  if(direct)return direct;
  const bare=key.replace(/\([風火水雷土木豊武]\)$/,'');
+ if(element){
+  const byElement=monsterImages.get(bare+'|'+element);if(byElement)return byElement;
+  const tag=PORTRAIT_EL_TAGS[element];
+  if(tag){const byTag=monsterImages.get(bare+tag);if(byTag)return byTag;}
+ }
  if(bare!==key){
-  if(element){const byElement=monsterImages.get(bare+'|'+element);if(byElement)return byElement;}
   const plain=monsterImages.get(bare);
   if(plain)return plain;
+ }
+ if(!element){
+  for(const el of ['무','풍','화','수','뇌','토']){const hit=monsterImages.get(bare+'|'+el);if(hit)return hit;}
+  for(const tag of ['(火)','(水)','(風)','(雷)','(土)','(武)']){const hit=monsterImages.get(bare+tag);if(hit)return hit;}
  }
  return null;
 }

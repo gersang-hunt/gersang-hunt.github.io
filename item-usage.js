@@ -283,12 +283,23 @@
    const list=element('ul',null,'drop-grid');
    for(const m of data.monsters){
     const li=element('li',null,'drop-card');
-    if(m.image){
-     const pic=image(m.image);pic.referrerPolicy='no-referrer';
-     pic.onerror=()=>{if(m.image2 && pic.getAttribute('src')!==m.image2){pic.onerror=null;pic.src=m.image2;}else pic.replaceWith(element('span',(m.name||'?').trim().charAt(0),'drop-ph'));};
+    const portrait=typeof monsterPortrait==='function'?monsterPortrait(m.name):null;
+    const rawImgs=[m.image,m.image2].filter(Boolean);
+    const primaryImgs=rawImgs.filter(u=>!/cdn\.gerniverse\.app\//.test(u));
+    const blockedImgs=rawImgs.filter(u=>/cdn\.gerniverse\.app\//.test(u));
+    const sources=[...new Set([...primaryImgs,portrait,...blockedImgs].filter(Boolean))];
+    const fallbackTile=()=>element('span',(m.name||'?').trim().charAt(0),'drop-ph');
+    if(sources.length){
+     let idx=0;
+     const pic=image(sources[0]);pic.referrerPolicy='no-referrer';
+     pic.onerror=()=>{
+      idx++;
+      if(idx<sources.length)pic.src=sources[idx];
+      else pic.replaceWith(fallbackTile());
+     };
      li.append(pic);
     }
-    else li.append(element('span',(m.name||'?').trim().charAt(0),'drop-ph'));
+    else li.append(fallbackTile());
     const info=element('div',null,'drop-info');
     info.append(element('strong',m.name));
     if(m.location)info.append(element('small',m.location));
@@ -341,7 +352,10 @@
   current={row,fromCatalog,kind};
   $('usageBack').hidden=!trail.length;
   $('usageTitle').textContent=row.name;$('usageGround').textContent=fromCatalog?'전체 품목 도감':activeGround('drops');
-  const icon=$('usageIcon'),src=iconUrl(row);icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
+  const nKey=canon(row.name);
+  const hasItemImg=icons.has(row.id)||itemImages.has(nKey)||itemImages.has(nKey.replace(/^(?:옥형|천추|천선|천기|천권|개양|요광|북두칠성)\s*/,'').replace(/^<[^>]+>\s*/,''));
+  const earlyPortrait=!hasItemImg&&typeof monsterPortrait==='function'?monsterPortrait(row.name):null;
+  const icon=$('usageIcon'),src=earlyPortrait||iconUrl(row);icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
   if(src)icon.src=src;else icon.removeAttribute('src');
   paintPrices(row,fromCatalog,null);
   // V0.60: 도감에서 연 품목은 확장 프로그램(jujak-prices 1.0.2+)에 거타 육의전 최저가를 바로 요청한다.
@@ -373,7 +387,8 @@
    if(dialog.open&&token===ticket){
     paintPrices(row,fromCatalog,data.prices);
     if(Array.isArray(data.links)&&data.links.length)paintLinks(data.links);
-    if(!src && data.image){icon.hidden=false;icon.src=data.image;}
+    const fallbackIcon=data.image||(data.monster&&typeof monsterPortrait==='function'?monsterPortrait(data.monster.name||row.name,data.monster.element):null);
+    if((!src||icon.hidden||(!hasItemImg&&data.monster))&&fallbackIcon){icon.hidden=false;icon.src=fallbackIcon;}
     if(data.rows.length && !confirmedUseKeys.has(useKey(row.name))){
      recordItemUse(row.name);render();
     }
