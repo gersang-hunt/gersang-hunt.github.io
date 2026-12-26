@@ -145,6 +145,7 @@
     }, 300);
   }
   window.addEventListener('gersang:prices', () => { if (state.data) scheduleLiveRender(); });
+  window.addEventListener('gersang:catalog', () => { if (state.data) scheduleLiveRender(); });
 
   /* ---------- 아이템 아이콘: 도감(item-usage.js)과 같은 자료 ----------
      V0.52: 정확한 이름을 먼저 찾고, 앞 단어 떼기는 마지막 fallback으로만 쓴다.
@@ -181,9 +182,32 @@
     return text.slice(0, 1) || '?';
   }
 
-  function iconTile(name, extra, explicit) {
+  function catalogSpriteForCraft(name, preferHero = false) {
+    const gc = window.GersangCatalog;
+    if (!gc) return null;
+    const raw = String(name || '').trim();
+    if (!raw) return null;
+    if (preferHero) {
+      const h = gc.findHero(raw);
+      if (h?.image) return h;
+    }
+    const it = gc.findItem(raw);
+    if (it?.image) return it;
+    const hFallback = gc.findHero(raw);
+    return hFallback?.image ? hFallback : null;
+  }
+
+  function iconTile(name, extra, explicit, preferHero = false) {
     const tile = el('span', null, 'craft-icon' + (extra ? ' ' + extra : ''));
     tile.setAttribute('aria-hidden', 'true');
+    const sprite = catalogSpriteForCraft(name, preferHero);
+    if (sprite) {
+      const spImg = window.GersangCatalog.createSpriteImg(sprite);
+      if (spImg) {
+        tile.append(spImg);
+        return tile;
+      }
+    }
     const url = explicit || iconUrlOf(name);
     if (!url) {
       tile.classList.add('is-empty');
@@ -571,8 +595,14 @@
     const row = el('button');
     row.type = 'button';
     const label = el('span', name, 'craft-result-name');
+    const sprite = catalogSpriteForCraft(name, cat === 'mercenary' || cat === 'spirit');
     const icon = (cat !== 'item' ? entryOf(cat, name)?.img : null) || iconUrlOf(name);
-    if (icon) {
+    if (sprite) {
+      const tile = el('span', null, 'craft-icon sm');
+      const spImg = window.GersangCatalog.createSpriteImg(sprite);
+      if (spImg) { tile.append(spImg); row.append(tile, label); }
+      else row.append(label);
+    } else if (icon) {
       const tile = el('span', null, 'craft-icon sm');
       const img = el('img');
       img.src = icon; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
@@ -729,10 +759,18 @@
     $c('craftInfoTitle').textContent = entry.name;
     $c('craftInfoGround').textContent = [catLabel, entry.group].filter(Boolean).join(' · ');
     const img = $c('craftInfoImg');
-    const src = entry.img || iconUrlOf(entry.name);
-    img.hidden = !src;
-    if (src) { img.src = src; img.onerror = () => { img.hidden = true; }; }
-    else img.removeAttribute('src');
+    window.GersangCatalog?.clearSpriteFromImg(img);
+    const sprite = catalogSpriteForCraft(entry.name, cat === 'mercenary' || cat === 'spirit');
+    if (sprite) {
+      window.GersangCatalog.applySpriteToImg(img, sprite);
+      img.hidden = false;
+      img.onerror = null;
+    } else {
+      const src = entry.img || iconUrlOf(entry.name);
+      img.hidden = !src;
+      if (src) { img.src = src; img.onerror = () => { img.hidden = true; }; }
+      else img.removeAttribute('src');
+    }
 
     const box = $c('craftInfoContent');
     const frag = document.createDocumentFragment();
@@ -801,7 +839,7 @@
         const rec = recipeOf(mn);
         const unit = isLevel ? 0 : (rec ? resolveUnit(mn).unit : priceInfo(mn).price);
         const row = el('div', null, 'craft-info-mat');
-        row.append(iconTile(mn, 'sm'));
+        row.append(iconTile(mn, 'sm', null, isLevel || !!entryIndexFor(mn)));
         const idBox = el('div', null, 'craft-info-mat-id');
         const nm = el('button', mn, 'craft-mat-name');
         nm.type = 'button';
@@ -853,7 +891,7 @@
     const titleWrap = el('div', null, 'craft-card-title');
     const h3 = el('h3', entry.name);
     const titleRow = el('div', null, 'craft-title-row');
-    titleRow.append(iconTile(entry.name, 'lg', entry.img), h3);
+    titleRow.append(iconTile(entry.name, 'lg', entry.img, state.cat === 'mercenary' || state.cat === 'spirit'), h3);
     titleWrap.append(titleRow);
     const chips = el('div', null, 'craft-chips');
     const catLabel = state.data.categories.find(c => c.id === state.cat)?.label || '';
@@ -934,7 +972,7 @@
       if (rec) parts.push(FEE(rec, false));
       idBox.append(el('small', parts.join(' · '), 'craft-mat-sub'));
     } else if (rec) idBox.append(el('small', FEE(rec, st.craft), 'craft-mat-sub'));
-    main.append(iconTile(name), idBox);
+    main.append(iconTile(name, '', null, isLevel || !!entryIndexFor(name)), idBox);
     row.append(main);
 
     if (opts?.flat) {

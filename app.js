@@ -188,13 +188,21 @@ function priceChoice(row,mode,value){
  const name=escapeHtml(row.name+' '+labels[mode]+' 적용');
  return '<span class="price-choice '+mode+'"><input type="radio" name="sale-'+row.id+'" data-sale="'+mode+'" aria-label="'+name+'"'+(row.applied===mode?' checked':'')+'>'+priceInput(row,mode,value)+'</span>';
 }
+function catalogRowOf(row){
+  return window.GersangCatalog?.findItem(row?.name,row?.catalogId)||null;
+}
+function rowIconHtml(row,cls='icon'){
+  const catRow=catalogRowOf(row);
+  if(catRow?.image)return window.GersangCatalog.spriteImgHtml(catRow,cls);
+  const icon=iconUrl(row);
+  return icon?'<img'+(cls?' class="'+cls+'"':'')+' loading="lazy" alt="" src="'+escapeHtml(icon)+'">':'';
+}
 function rowHtml(row) {
   const name = escapeHtml(row.name);
   const pricing=row.unavailable?'<td>—</td><td>—</td><td>—</td>':
     '<td>'+priceChoice(row,'s',row.shop)+'</td><td>'+priceChoice(row,'m',row.auction)+'</td><td>'+priceChoice(row,'u',row.edit.u)+
     (($('weaponPrices').checked||row.applied==='w')?'<small>무기 단가</small>'+priceChoice(row,'w',row.edit.w??row.shop):'')+'</td>';
-  const icon=iconUrl(row);
-  return '<tr data-id="'+row.id+'"><td><button class="item-open" type="button" data-usage="'+row.id+'" aria-haspopup="dialog" aria-label="'+name+' 사용처 보기">'+(icon?'<img class="icon" loading="lazy" alt="" src="'+escapeHtml(icon)+'">':'')+'<b>'+name+'</b></button><small class="dropSource"></small><small class="type"></small><small class="dropOdds"></small></td><td class="qty"></td>'+pricing+
+  return '<tr data-id="'+row.id+'"><td><button class="item-open" type="button" data-usage="'+row.id+'" aria-haspopup="dialog" aria-label="'+name+' 사용처 보기">'+rowIconHtml(row,'icon')+'<b>'+name+'</b></button><small class="dropSource"></small><small class="type"></small><small class="dropOdds"></small></td><td class="qty"></td>'+pricing+
     '<td><b class="applied"></b><button type="button" class="undo-sale" data-undo>선택 복원</button></td><td class="income"></td></tr>';
 }
 function dropSourceLabel(row,formation) {
@@ -410,4 +418,5 @@ $('reset').onclick=()=>{
   save();
   render();
 };
+window.addEventListener('gersang:catalog',()=>render(true));
 render();

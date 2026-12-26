@@ -55,7 +55,10 @@ function parseGoals(choices){
  return [...keys];
 }
 function goalIcon(name){
- const image=itemImages.get(canon(name));
+ const label=goalIndex?.choices?.get(name)||name;
+ const catRow=window.GersangCatalog?.findItem(label);
+ if(catRow?.image)return window.GersangCatalog.spriteImgHtml(catRow);
+ const image=itemImages.get(canon(label))||itemImages.get(canon(name));
  return image?'<img loading="lazy" alt="" src="'+escapeHtml(image)+'">':'';
 }
 function showGoalChips(choices){

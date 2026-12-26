@@ -235,25 +235,29 @@ window.gsSuggest=(()=>{
  const controllers=[];
  function iconInfo(name){
   const raw=String(name||'').trim();
-  if(!raw)return {url:null,kind:'item'};
+  if(!raw)return {url:null,sprite:null,kind:'item'};
+  const catItem=window.GersangCatalog?.findItem(raw);
+  if(catItem?.image)return {url:null,sprite:catItem,kind:'item'};
   if(typeof itemImages!=='undefined'&&itemImages){
    const noTag=raw.replace(/^<[^>]+>\s*/,'');
    for(const candidate of [raw,noTag,noTag.replace(/--.*$/,'').replace(/\s*\(솔로사냥\)$/,'').replace(/\(거래불가\)$/,'').replace(/-거래불가$/,'').replace(/\(거불\)$/, '').trim()]){
     const hit=itemImages.get(canon(candidate));
-    if(hit)return {url:hit,kind:'item'};
+    if(hit)return {url:hit,sprite:null,kind:'item'};
    }
    const words=noTag.split(/\s+/).filter(Boolean);
    if(words.length>1&&!KEEP_PREFIX.test(words[0])){
     const hit=itemImages.get(canon(words.slice(1).join(' ')));
-    if(hit)return {url:hit,kind:'item'};
+    if(hit)return {url:hit,sprite:null,kind:'item'};
    }
   }
   const portrait=monsterPortrait(raw);
   if(portrait){
    const isItem=typeof ids!=='undefined'&&ids.has(canon(raw));
-   return {url:portrait,kind:isItem?'item':'monster'};
+   return {url:portrait,sprite:null,kind:isItem?'item':'monster'};
   }
-  return {url:null,kind:'item'};
+  const catHero=window.GersangCatalog?.findHero(raw);
+  if(catHero?.image)return {url:null,sprite:catHero,kind:'item'};
+  return {url:null,sprite:null,kind:'item'};
  }
  function rank(names,rawQuery,limit=24){
   const q=canon(String(rawQuery||'')).toLowerCase();
@@ -385,7 +389,11 @@ window.gsSuggest=(()=>{
     thumb.setAttribute('aria-hidden','true');
     const info=iconInfo(name);
     const initial=String(name||'').replace(/^<[^>]+>\s*/,'').replace(/^\[[^\]]+\]\s*/,'').trim().slice(0,1)||'?';
-    if(info.url){
+    if(info.sprite){
+     const sp=window.GersangCatalog.createSpriteImg(info.sprite);
+     if(sp)thumb.append(sp);
+     else{thumb.classList.add('is-empty');thumb.textContent=initial;}
+    }else if(info.url){
      const img=document.createElement('img');
      img.src=info.url;img.alt='';img.loading='lazy';img.decoding='async';
      img.onerror=()=>{img.remove();thumb.classList.add('is-empty');thumb.textContent=initial;};

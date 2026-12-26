@@ -16,6 +16,12 @@
  function image(src) {
   const img=element('img');img.alt='';img.loading='lazy';img.src=src;img.onerror=()=>img.remove();return img;
  }
+ function catalogNodeFor(name,preferHero=false) {
+  const gc=window.GersangCatalog;
+  if(!gc)return null;
+  const hit=preferHero?(gc.findHero(name)||gc.findItem(name)):(gc.findItem(name)||gc.findHero(name));
+  return hit?.image?gc.createSpriteImg(hit):null;
+ }
  function paintLinks(links) {
   $('usageLinks').replaceChildren(element('span','외부 링크'),...links.map(([name,url])=>link(name,url)));
  }
@@ -25,8 +31,13 @@
   heading.append(element('small',rows.length+'건'));const list=element('ul',null,'use-grid');
   for(const row of rows) {
    const li=element('li'),info=element('div');
-   const icon=row.image||itemImages.get(canon(row.target||row.name));
-   if(icon)li.append(image(icon));
+   const lookupName=row.target||row.name;
+   const sprite=catalogNodeFor(lookupName,row.kind==='mercenary');
+   if(sprite)li.append(sprite);
+   else{
+    const icon=row.image||itemImages.get(canon(lookupName));
+    if(icon)li.append(image(icon));
+   }
    const target=row.target || (row.kind==='craft' && !/→| · |제작$|제작 재료$|주술비법 적용|주술 적용/.test(row.name) ? row.name : null);
    if(target){
     const next=element('button',row.name,'usage-next');
@@ -108,13 +119,18 @@
   const chip=element('button',null,'item-chip');chip.type='button';
   // V0.52: 정확한 이름 우선, 앞 단어 떼기는 구분 키워드가 없을 때만 fallback
   const noTag=name.replace(/^<[^>]+>\s*/,'');
-  let icon=itemImages.get(canon(noTag))||itemImages.get(canon(name));
-  if(!icon){
-   const words=noTag.split(/\s+/).filter(Boolean);
-   if(words.length>1&&!/^(각성|각성된|무신의|선조의|개량된|어린|상급|중급|하급|최상급|전설|신수|신수부|고대|강화된|세공된|진|眞|무신)$/.test(words[0]))
-    icon=itemImages.get(canon(words.slice(1).join(' ')));
+  const sprite=catalogNodeFor(noTag)||catalogNodeFor(name);
+  if(sprite){
+   chip.append(sprite);
+  }else{
+   let icon=itemImages.get(canon(noTag))||itemImages.get(canon(name));
+   if(!icon){
+    const words=noTag.split(/\s+/).filter(Boolean);
+    if(words.length>1&&!/^(각성|각성된|무신의|선조의|개량된|어린|상급|중급|하급|최상급|전설|신수|신수부|고대|강화된|세공된|진|眞|무신)$/.test(words[0]))
+     icon=itemImages.get(canon(words.slice(1).join(' ')));
+   }
+   if(icon)chip.append(image(icon));
   }
-  if(icon)chip.append(image(icon));
   chip.append(element('span',name));
   if(note)chip.append(element('small',note));
   chip.onclick=()=>{trail.push(current);openItem({name},true,true);};
@@ -160,13 +176,20 @@
   }
   return box;
  }
- function knowledgePanel(data) {
+ function knowledgePanel(data,catEntry) {
   const box=element('section',null,'knowledge-panel');
   box.append(element('h3','품목 설명과 효과'));
   const {primary,description,reference}=data.knowledge||{};
+  const catDesc=catEntry?.description?.trim()||'';
+  const catMeta=[catEntry?.category,catEntry?.effect].filter(Boolean).join(' · ');
   if(primary)box.append(factBlock(primary));
   if(description && description.text!==primary?.text)box.append(factBlock(description));
-  if(!primary && !description && !data.equipment){
+  if(catDesc && catDesc!==primary?.text && catDesc!==description?.text){
+   box.append(factBlock({text:catDesc,detail:catMeta||null}));
+  }else if(catMeta && !data.equipment){
+   box.append(element('p',catMeta,'usage-note'));
+  }
+  if(!primary && !description && !catDesc && !data.equipment){
    const first=data.rows.find(row=>row.kind!=='other');
    if(first){
     const verbs={craft:'제작·강화에',mercenary:'고용·전직·각성에',quest:'퀘스트에',system:'콘텐츠에'};
@@ -235,8 +258,12 @@
   const list=element('ul',null,'use-grid');
   for(const drop of drops){
    const li=element('li'),info=element('div');
-   const icon=itemImages.get(canon(drop.name));
-   if(icon)li.append(image(icon));
+   const sprite=catalogNodeFor(drop.name);
+   if(sprite)li.append(sprite);
+   else{
+    const icon=itemImages.get(canon(drop.name));
+    if(icon)li.append(image(icon));
+   }
    const next=element('button',drop.name,'usage-next');
    next.type='button';next.setAttribute('aria-label',drop.name+' 가격과 사용처 보기');
    next.onclick=()=>{trail.push(current);openItem({name:drop.name},true,true);};
@@ -286,7 +313,8 @@
   if(data.variant)sections.push(element('p','기본 품목 '+data.variant.name+'의 정보를 함께 표시했어요. 강화·주술·거래불가 여부에 따라 실제 능력치와 가격은 다를 수 있어요.','usage-note'));
   if(data.equipment)sections.push(gearPanel(data.equipment));
   if(data.recipe)sections.push(recipePanel(data.recipe));
-  if(!data.equipment || data.knowledge?.description || data.knowledge?.reference || data.knowledge?.primary)sections.push(knowledgePanel(data));
+  const catEntry=!data.monster?window.GersangCatalog?.findItem(current?.row?.name,current?.row?.catalogId):null;
+  if(!data.equipment || data.knowledge?.description || data.knowledge?.reference || data.knowledge?.primary || catEntry?.description)sections.push(knowledgePanel(data,catEntry));
   content.replaceChildren(...sections,list,panels);select(first);
   if(data.monsters?.length){
    const box=element('section',null,'drop-sources');
@@ -375,10 +403,20 @@
   $('usageBack').hidden=!trail.length;
   $('usageTitle').textContent=row.name;$('usageGround').textContent=row.isMonster?'몬스터 도감 · 드랍 품목':(fromCatalog?'전체 품목 도감':activeGround('drops'));
   const nKey=canon(row.name);
-  const hasItemImg=!row.isMonster&&(icons.has(row.id)||itemImages.has(nKey)||itemImages.has(nKey.replace(/^(?:옥형|천추|천선|천기|천권|개양|요광|북두칠성)\s*/,'').replace(/^<[^>]+>\s*/,'')));
+  const catItem=!row.isMonster?(window.GersangCatalog?.findItem(row.name,row.catalogId)||window.GersangCatalog?.findHero(row.name)):null;
+  const hasItemImg=!row.isMonster&&(Boolean(catItem?.image)||icons.has(row.id)||itemImages.has(nKey)||itemImages.has(nKey.replace(/^(?:옥형|천추|천선|천기|천권|개양|요광|북두칠성)\s*/,'').replace(/^<[^>]+>\s*/,'')));
   const earlyPortrait=!hasItemImg&&typeof monsterPortrait==='function'?monsterPortrait(row.name):null;
-  const icon=$('usageIcon'),src=row.isMonster?earlyPortrait:(earlyPortrait||iconUrl(row));icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
-  if(src)icon.src=src;else icon.removeAttribute('src');
+  const icon=$('usageIcon');
+  window.GersangCatalog?.clearSpriteFromImg(icon);
+  if(catItem?.image&&!row.isMonster){
+   window.GersangCatalog.applySpriteToImg(icon,catItem);
+   icon.hidden=false;
+   icon.onerror=null;
+  }else{
+   const src=row.isMonster?earlyPortrait:(earlyPortrait||iconUrl(row));
+   icon.hidden=!src;icon.onerror=()=>{icon.hidden=true;};
+   if(src)icon.src=src;else icon.removeAttribute('src');
+  }
   if(row.isMonster)$('usagePrices').hidden=true;
   else paintPrices(row,fromCatalog,null);
   // V0.60: 도감에서 연 품목은 확장 프로그램(jujak-prices 1.0.2+)에 거타 육의전 최저가를 바로 요청한다.
@@ -415,8 +453,17 @@
     }
     paintPrices(row,fromCatalog,data.prices);
     if(Array.isArray(data.links)&&data.links.length)paintLinks(data.links);
-    const fallbackIcon=data.image||(data.monster&&typeof monsterPortrait==='function'?monsterPortrait(data.monster.name||row.name,data.monster.element):null);
-    if((!src||icon.hidden||(!hasItemImg&&data.monster))&&fallbackIcon){icon.hidden=false;icon.src=fallbackIcon;}
+    const lateCat=!row.isMonster&&!data.monster?(window.GersangCatalog?.findItem(row.name,row.catalogId)||window.GersangCatalog?.findHero(row.name)):null;
+    if(lateCat?.image){
+     window.GersangCatalog.applySpriteToImg(icon,lateCat);
+     icon.hidden=false;icon.onerror=null;
+    }else{
+     const fallbackIcon=data.image||(data.monster&&typeof monsterPortrait==='function'?monsterPortrait(data.monster.name||row.name,data.monster.element):null);
+     if((icon.hidden||(!hasItemImg&&data.monster))&&fallbackIcon){
+      window.GersangCatalog?.clearSpriteFromImg(icon);
+      icon.hidden=false;icon.src=fallbackIcon;
+     }
+    }
     if(data.rows.length && !confirmedUseKeys.has(useKey(row.name))){
      recordItemUse(row.name);render();
     }

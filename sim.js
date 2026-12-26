@@ -79,11 +79,17 @@ function simSchedule(result,c){
    const content=document.createDocumentFragment();
    const fallback=document.createElement('span');
    fallback.className='item-placeholder';fallback.textContent=row.name.slice(0,1);fallback.setAttribute('aria-hidden','true');
-   const url=iconUrl(row);
-   if(url){
-     const img=document.createElement('img');img.src=url;img.alt='';
-     img.addEventListener('error',()=>img.replaceWith(fallback),{once:true});content.append(img);
-   }else content.append(fallback);
+   const catRow=window.GersangCatalog?.findItem(row.name,row.catalogId);
+   const spriteImg=catRow?.image?window.GersangCatalog.createSpriteImg(catRow):null;
+   if(spriteImg){
+     content.append(spriteImg);
+   }else{
+     const url=iconUrl(row);
+     if(url){
+       const img=document.createElement('img');img.src=url;img.alt='';
+       img.addEventListener('error',()=>img.replaceWith(fallback),{once:true});content.append(img);
+     }else content.append(fallback);
+   }
    content.append(document.createTextNode(row.name));
    return content;
  }
