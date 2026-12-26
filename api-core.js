@@ -41184,11 +41184,42 @@ function dropMonstersFor(key) {
  }
  return monsterDropIndex.get(key) || [];
 }
+// Preserve element-specific drop sources. Solo/binding suffixes describe the reward.
+const rewardKey=s=>usageKey(s).replace(/(?:\((?:솔로사냥|거래불가)\))+$/,'');
+const monsterKey=s=>usageKey(s).replace(/\(豊\)$/,'(風)');
+const elementBase=s=>monsterKey(s).replace(ELEMENT_TAG_END,'');
+let variantsByReward;
+function rewardVariants(item){
+ if(!variantsByReward){
+  variantsByReward=new Map();
+  for(const [name,rows] of Object.entries(rates)){
+   const base=elementBase(name);
+   if(!elementSplitBases.has(base)||base===monsterKey(name))continue;
+   if(new Set(rows.map(r=>r[0])).size!==1)continue;
+   for(const [,raw,weight] of rows){
+    if(!(weight>0&&weight<=100000))continue;
+    for(const key of new Set([raw,aliases[raw]||raw].map(rewardKey))){
+     if(!variantsByReward.has(key))variantsByReward.set(key,new Map());
+     const byBase=variantsByReward.get(key);
+     if(!byBase.has(base))byBase.set(base,new Set());
+     byBase.get(base).add(name);
+    }
+   }
+  }
+ }
+ return variantsByReward.get(rewardKey(item))||new Map();
+}
 function mergeMonsters(key, list) {
+ const variants=rewardVariants(key);
  const out = [], seen = new Map();
  const add = m => {
   if (!m || !m.name) return;
-  const k = norm(m.name).replace(/\([^()]{1,3}\)$/,'');
+  const k=monsterKey(m.name);
+  const names=variants.get(k);
+  if(names){
+   for(const name of names)add({...m,name});
+   return;
+  }
   const cur = seen.get(k);
   if (cur) {
    if (m.location && !cur.location) cur.location = m.location;
@@ -41202,13 +41233,8 @@ function mergeMonsters(key, list) {
  };
  for (const m of list || []) add(m);
  for (const m of dropMonstersFor(key)) add(m);
- // 신규·이벤트 몬스터는 거니버스 자료에 없을 수 있어 확률표 편성에서도 채운다(최대 40종).
- const extra = rateDropMonsters(key);
- const before = out.length;
- for (const m of extra) {
-  if (out.length - before >= 40 && !seen.has(norm(m.name).replace(/\([^()]{1,3}\)$/,''))) continue;
-  add(m);
- }
+ // 공통 드랍도 모든 속성의 획득처를 유지한다.
+ for(const m of rateDropMonsters(key))add(m);
  return out;
 }
 const usageCache = new Map();
@@ -41869,17 +41895,35 @@ async function monsterFacts(name, preferredItem=''){
     formation:[[displayMonster(sn,el||'NONE'),1]],groupId:'m:'+sn,groupName:sn,source:'확률표 단독 몬스터'});
   }
  }
- let target=null;
- if(candidates.length){
-  candidates.sort((a,b)=>a.rank-b.rank);
-  if(preferredItem&&candidates.length>1){
-   const prefKey=usageKey(preferredItem);
-   const elTag=String(preferredItem).normalize('NFKC').match(/\(([風火水雷土])\)/);
-   const prefEl=elTag?elementChars[elTag[1]]:null;
-   target=candidates.find(c=>rateRows({name:c.name,elementType:c.element}).some(([,raw])=>usageKey(aliases[raw]||raw)===prefKey||usageKey(raw)===prefKey))
-    ||(prefEl?candidates.find(c=>c.element===prefEl):null)
-    ||candidates[0];
-  }else target=candidates[0];
+ const explicit=ELEMENT_TAG_END.test(monsterKey(name));
+ const base=elementBase(name);
+ const variants=preferredItem?rewardVariants(preferredItem).get(base):null;
+ const desired=explicit?monsterKey(name):variants?.size===1?monsterKey([...variants][0]):null;
+ const shown=c=>monsterKey(displayMonster(c.name,c.element));
+ let eligible=desired?candidates.filter(c=>shown(c)===desired):candidates;
+ if(desired&&!eligible.length&&rateIndex.has(desired)){
+  const label=Object.keys(rates).find(n=>norm(n)===desired);
+  eligible=[{name:label,element:soloElement(label),location:'',formation:[[label,1]],rank:6,source:'드랍 확률표'}];
+ }
+ eligible.sort((a,b)=>a.rank-b.rank);
+ let target=eligible[0];
+ if(preferredItem&&eligible.length>1){
+  const pref=rewardKey(preferredItem);
+  const matches=eligible.filter(c=>rateRows({name:c.name,elementType:c.element}).some(([,raw,w])=>
+   w>0&&w<=100000&&(rewardKey(aliases[raw]||raw)===pref||rewardKey(raw)===pref)));
+  if(matches.length)target=matches[0];
+  if(!desired&&elementSplitBases.has(base)&&new Set((matches.length?matches:eligible).map(shown)).size>1)target=null;
+ }
+ // The plain-name table can be distinct from a tagged event variant (천둥새 vs 천둥새(武)).
+ let plainRows=null;
+ if(!desired&&preferredItem&&elementSplitBases.has(base)){
+  const pref=rewardKey(preferredItem);
+  const has=rows=>rows.some(([,raw,w])=>w>0&&w<=100000&&(rewardKey(aliases[raw]||raw)===pref||rewardKey(raw)===pref));
+  const rows=rateIndex.get(base)||[];
+  if(has(rows)&&new Set(rows.map(r=>r[0])).size===1&&(!target||!has(rateRows({name:target.name,elementType:target.element})))){
+   plainRows=rows;
+   target={name,location:dropMonstersFor(usageKey(preferredItem)).find(m=>norm(m.name)===base)?.location||'',formation:[[name,1]],source:'드랍 확률표'};
+  }
  }
  const dropFromCatalog=(mi)=>{
   const locIds=new Set(),out=[];
@@ -41893,13 +41937,13 @@ async function monsterFacts(name, preferredItem=''){
   return {drops:out.sort((a,b)=>a.name.localeCompare(b.name,'ko')),location:[...locIds].map(i=>monsterDrops.d[i]).filter(Boolean).join(' · ')};
  };
  if(!target){
-  const mi=monsterDrops.m.findIndex(m=>norm(m[0])===key||searchKey(m[0])===bare);
+  const mi=monsterDrops.m.findIndex(m=>desired?monsterKey(m[0])===desired:norm(m[0])===key||(!elementSplitBases.has(base)&&searchKey(m[0])===bare));
   if(mi<0)return null;
   const fallback=dropFromCatalog(mi);
   return {name:monsterDrops.m[mi][0],location:fallback.location,element:'미확인',formation:[[monsterDrops.m[mi][0],1]],
    group:null,groupId:null,groupName:null,source:'던전 도감',drops:fallback.drops};
  }
- const rows=rateRows({name:target.name,elementType:target.element});
+ const rows=plainRows||rateRows({name:target.name,elementType:target.element});
  let drops=rows.filter(([,raw,weight])=>weight>0&&weight<=100000).map(([,raw,weight])=>{
   const itemName=aliases[raw]||raw;
   const price=itemPrices[itemName]||itemPrices[itemName.replace('(風)','(豊)')]||itemPrices[itemName.replace('(雷)','(雷)')]||null;
@@ -41907,7 +41951,7 @@ async function monsterFacts(name, preferredItem=''){
    unavailable:/거래불가/.test(itemName)};
  }).sort((a,b)=>b.chance-a.chance);
  if(!drops.length){
-  const mi=monsterDrops.m.findIndex(m=>norm(m[0])===norm(target.name)||searchKey(m[0])===bare);
+  const mi=monsterDrops.m.findIndex(m=>desired?monsterKey(m[0])===desired:norm(m[0])===norm(target.name)||searchKey(m[0])===bare);
   if(mi>=0)drops=dropFromCatalog(mi).drops;
  }
  return {name:displayMonster(target.name,target.element),location:target.location,element:elementNames[target.element]||'미확인',formation:target.formation,
