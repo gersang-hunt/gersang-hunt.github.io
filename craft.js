@@ -68,8 +68,8 @@
     }
     try { snap = snapshotPrices?.get(key) ?? null; } catch { }
     if (snap) {
-      if (shop == null) shop = typeof snapshotShop === 'function' ? snapshotShop(snap) : (snap[0] == null ? null : snap[1] ? Math.floor(snap[0] * 1.3) : snap[0]);
-      if (market == null) market = num(snap[2]);
+      shop = document.getElementById('bonus')?.value==='0' ? snap[0] : typeof snapshotShop === 'function' ? snapshotShop(snap) : (snap[0] == null ? null : snap[1] ? Math.floor(snap[0] * 1.3) : snap[0]);
+      market = num(snap[2]);
     }
     return { shop, market, snap: !!snap, live, id };
   }

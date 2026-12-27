@@ -157,7 +157,7 @@ async function loadGroup(id,name,view='hunt'){
     const entry=snapshotPrices.get(canon(item.name));
     if(!entry)return item;
     const shop=snapshotShop(entry);
-    return {...item,rawShop:entry[0],bonus:!!entry[1],shop:shop==null?item.shop:shop,market:entry[2]==null?item.market:entry[2]};
+    return {...item,rawShop:entry[0],bonus:!!entry[1],shop,market:entry[2]??null};
    })};
   }
   const label=integrate(g),row=DATA.places.find(p=>p[0]===label);
@@ -212,12 +212,12 @@ function withSavedPrices(group,previous){
 }
 async function refreshOldDropData(){
  for(const old of imported.slice()){
-  if(old.dropVersion===2)continue;
+  if(old.dropVersion===3)continue;
   try{
    const response=await fetch('/api/group?id='+encodeURIComponent(old.id));
    if(!response.ok)continue;
    const fresh=await response.json(), index=imported.indexOf(old);
-   if(index<0||fresh.dropVersion!==2)continue;
+   if(index<0||fresh.dropVersion!==3)continue;
    const group=withSavedPrices(fresh,old),label=integrate(group);
    const rec=DATA.places.find(p=>p[0]===label);
    places.set(label,{name:label,element:rec[1],air:rec[2],rows:rec[3]});

@@ -255,6 +255,14 @@
    box.append(jump);
   }
   const drops=monster.drops||[];
+  if(!drops.length&&['탁록귀','괴조귀'].includes(monster.name)){
+   box.append(element('p','아래 형태는 별도 확률표예요. 현재 편성의 수익에는 포함하지 않아요.','usage-note'));
+   for(const suffix of ['(弱)','(弱)-사망시 주변 회복']){
+    const name=monster.name+suffix,btn=element('button',name,'monster-ground-btn');
+    btn.type='button';btn.onclick=()=>{trail.push(current);openItem({name,isMonster:true},true,true);};
+    box.append(btn);
+   }
+  }
   const list=element('ul',null,'use-grid');
   for(const drop of drops){
    const li=element('li'),info=element('div');
@@ -272,8 +280,8 @@
    if(drop.line)info.append(element('small','원본 '+drop.line+'행','usage-note'));
    info.append(element('span',drop.chance!=null?drop.chance.toLocaleString('ko-KR',{maximumFractionDigits:3})+'%':'확률 미확인', 'use-qty'));
    const stored=snapOf(drop.name);
-   const mkt=stored.market??drop.market;
-   const shp=stored.shop??(drop.shop!=null?(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):null);
+   const mkt=stored.at?stored.market:drop.market;
+   const shp=stored.at?stored.shop:(drop.shop!=null?(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):null);
    const priceText=drop.unavailable?'거래불가':(mkt!=null?'육의전 '+currency.format(mkt)+'냥':(shp!=null?'상재 '+currency.format(shp)+'냥':'시세 미확인'));
    info.append(element('small',priceText));
    li.append(info);list.append(li);
@@ -315,9 +323,36 @@
   if(data.variant)sections.push(element('p','기본 품목 '+data.variant.name+'의 정보를 함께 표시했어요. 강화·주술·거래불가 여부에 따라 실제 능력치와 가격은 다를 수 있어요.','usage-note'));
   if(data.equipment)sections.push(gearPanel(data.equipment));
   if(data.recipe)sections.push(recipePanel(data.recipe));
-  const catEntry=!data.monster?window.GersangCatalog?.findItem(current?.row?.name,current?.row?.catalogId):null;
+  const catEntry=current.row.heroCode?window.GersangCatalog?.current?.db.heroes[current.row.heroCode]:!data.monster?window.GersangCatalog?.findItem(current?.row?.name,current?.row?.catalogId):null;
   if(!data.equipment || data.knowledge?.description || data.knowledge?.reference || data.knowledge?.primary || catEntry?.description)sections.push(knowledgePanel(data,catEntry));
   content.replaceChildren(...sections,list,panels);select(first);
+  const db=window.GersangCatalog?.current?.db, row=current.row;
+  if(db){
+   const matches=[];
+   for(const [type,table] of [['아이템',db.items],['장수',db.heroes]]){
+    for(const [id,r] of Object.entries(table))if(canon(r.name)===canon(row.name))matches.push({type,id,r});
+   }
+   if(row.name==='송편')matches.push({type:'몬스터',id:'',r:row});
+   if(matches.length>1){
+    const choices=element('section',null,'drop-sources');
+    choices.append(element('strong','같은 이름의 항목 · 시세와 사용처는 이름 기준'));
+    const select=element('select');
+    select.setAttribute('aria-label','같은 이름의 항목 선택');
+    select.append(new Option('코드로 구분하기',''));
+    matches.forEach(({type,id,r},i)=>{
+     const selected=id===String(row.catalogId??row.heroCode??'-');
+     select.append(new Option(type+' '+id+' · '+r.name,String(i),false,selected));
+     if(selected)choices.append(element('p',r.description||r.desc||r.name,'usage-note'));
+    });
+    select.onchange=()=>{
+     if(!select.value)return;
+     const {type,id,r}=matches[Number(select.value)];
+     trail.push(current);
+     openItem({name:r.name,catalogId:type==='아이템'?id:null,heroCode:type==='장수'?id:null,isMonster:type==='몬스터'},true,true);
+    };
+    choices.append(select);content.prepend(choices);
+   }
+  }
   if(data.monsters?.length){
    const box=element('section',null,'drop-sources');
    const head=element('div',null,'drop-head');
@@ -332,7 +367,7 @@
     btn.setAttribute('aria-label',m.name+' 드랍 품목 보기');
     btn.onclick=()=>{
      trail.push(current);
-     openItem({name:m.name,isMonster:true,fromItem:parentItemName},true,true);
+     openItem({name:m.name,isMonster:true,fromItem:m.alternate||data.lookupName||parentItemName},true,true);
     };
     const portrait=typeof monsterPortrait==='function'?monsterPortrait(m.name):null;
     const rawImgs=[m.image,m.image2].filter(Boolean);
@@ -353,6 +388,8 @@
     else btn.append(fallbackTile());
     const info=element('div',null,'drop-info');
     info.append(element('strong',m.name));
+    if(m.alternate)info.append(element('small','관련 품목 · '+m.alternate));
+    else if(canon(parentItemName)!==canon(data.lookupName||parentItemName))info.append(element('small','조회 기준 · '+data.lookupName));
     if(m.solo)info.append(element('small',m.mixed?'솔로사냥 · 조건 미표기 혼재':'솔로사냥'));
     if(m.location)info.append(element('small',m.location));
     btn.append(info);
@@ -378,26 +415,26 @@
   try {
    const entry=snapshotPrices.get(canon(name));
    if(!entry)return {shop:null,market:null,at:null};
-   return {shop:snapshotShop(entry),market:entry[2]!=null?Number(entry[2]):null,at:priceSnapshot?.at||null};
+   return {shop:$('bonus').value==='0'?entry[0]:snapshotShop(entry),market:entry[2]!=null?Number(entry[2]):null,at:quoteTimes.get(canon(name))||priceSnapshot?.at||null};
   }catch{return {shop:null,market:null,at:null};}
  }
  function paintPrices(row,catalog,prices) {
   const box=$('usagePrices');box.hidden=false;box.replaceChildren();
   const listing=prices?.listing;
-  const liveListing=listing && listing.asOf ? listing : null;
+  const liveListing=listing && Date.parse(listing.asOf)>(quoteTimes.get(canon(row.name))||0) ? listing : null;
   const base=$('bonus').value==='0';
   const id=ids.get(canon(row.name)),local=id==null?null:DATA.items[id];
   const exactLocal=local && useKey(local[0])===useKey(row.name);
   const stored=snapOf(row.name);
   const hasSnapshot=snapshotPrices.has(canon(row.name));
-  const shop=catalog?((base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null)??stored.shop):row.shop;
+  const shop=catalog?hasSnapshot?stored.shop:((base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null)??stored.shop):row.shop;
   const importedMarket=exactLocal && livePrices.has(id)?local[2]:null;
   const fallbackMarket=hasSnapshot?stored.market:((exactLocal?local[2]:null)??listing?.amount??null);
-  const market=catalog?(liveListing?liveListing.amount:(importedMarket??fallbackMarket)):row.auction;
+  const market=catalog?(liveListing?liveListing.amount:hasSnapshot?stored.market:(importedMarket??fallbackMarket)):row.auction;
   for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
    const part=element('div');part.append(element('small',label),element('strong',row.unavailable?'거래불가':value==null?(catalog&&liveListing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
    if(catalog && mode==='m' && (liveListing||market!=null)){
-    const srcLabel=liveListing?.source||(stored.at?'저장된 주작 시세':(listing?.source||'계산기에 저장된 시세'));
+    const srcLabel=liveListing?.source||(stored.at>priceSnapshot?.at?'브라우저 조회 시세':stored.at?'저장된 주작 시세':(listing?.source||'계산기에 저장된 시세'));
     const time=liveListing?.asOf?new Date(liveListing.asOf):(stored.at?new Date(stored.at):null);
     part.append(element('small',srcLabel+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
    }
@@ -406,6 +443,9 @@
  }
  async function openItem(row, fromCatalog=false, continuing=false, kind=null) {
   const token=++ticket;
+  await window.GersangCatalog?.ready?.catch(()=>null);
+  if(token!==ticket)return;
+  if(/거래불가|계정귀속|\(거불\)/.test(row.name))row={...row,unavailable:true};
   const fresh=!dialog.open;                        // 팝업이 닫혀 있으면 새로 연다
   const step=continuing&&!fresh;                    // 열린 팝업에서 이전 품목·관련 품목으로 이동
   if(!step)trail.length=0;
@@ -413,7 +453,7 @@
   $('usageBack').hidden=!trail.length;
   $('usageTitle').textContent=row.name;$('usageGround').textContent=row.isMonster?'몬스터 도감 · 드랍 품목':(fromCatalog?'전체 품목 도감':activeGround('drops'));
   const nKey=canon(row.name);
-  const catItem=!row.isMonster?(window.GersangCatalog?.findItem(row.name,row.catalogId)||window.GersangCatalog?.findHero(row.name)):null;
+  const catItem=row.heroCode?window.GersangCatalog?.current?.db.heroes[row.heroCode]:!row.isMonster?(window.GersangCatalog?.findItem(row.name,row.catalogId)||window.GersangCatalog?.findHero(row.name)):null;
   const hasItemImg=!row.isMonster&&(Boolean(catItem?.image)||icons.has(row.id)||itemImages.has(nKey)||itemImages.has(nKey.replace(/^(?:옥형|천추|천선|천기|천권|개양|요광|북두칠성)\s*/,'').replace(/^<[^>]+>\s*/,'')));
   const earlyPortrait=!hasItemImg&&typeof monsterPortrait==='function'?monsterPortrait(row.name):null;
   const icon=$('usageIcon');
@@ -452,7 +492,7 @@
   if(!restoring)gsOverlay.push('usage',step?stepBackByHistory:()=>dialog.close());
   dialog.querySelector('.usage-scroll').scrollTop=0;
   try{
-   const apiUrl='/api/item-usage?v=362&name='+encodeURIComponent(row.name)+(row.isMonster?'&type=monster':'')+(row.fromItem?'&from='+encodeURIComponent(row.fromItem):'');
+   const apiUrl='/api/item-usage?v=362&name='+encodeURIComponent(row.name)+(row.isMonster?'&type=monster':catItem||row.catalogId?'&type=item':'')+(row.fromItem?'&from='+encodeURIComponent(row.fromItem):'');
    const response=await fetch(apiUrl);
    if(!response.ok)throw Error();
    const data=await response.json();
@@ -463,7 +503,7 @@
     }
     paintPrices(row,fromCatalog,data.prices);
     if(Array.isArray(data.links)&&data.links.length)paintLinks(data.links);
-    const lateCat=!row.isMonster&&!data.monster?(window.GersangCatalog?.findItem(row.name,row.catalogId)||window.GersangCatalog?.findHero(row.name)):null;
+    const lateCat=row.heroCode?catItem:!row.isMonster&&!data.monster?(window.GersangCatalog?.findItem(row.name,row.catalogId)||window.GersangCatalog?.findHero(row.name)):null;
     if(lateCat?.image){
      window.GersangCatalog.applySpriteToImg(icon,lateCat);
      icon.hidden=false;icon.onerror=null;

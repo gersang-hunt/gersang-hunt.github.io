@@ -4,7 +4,7 @@
 // 저장소에 주기적으로 갱신되는 시세 파일을 대신 사용한다. 확장 프로그램이 있으면
 // 검색한 편성·도감 품목에서 브라우저로 직접 조회한 값이 우선한다.
 const snapshotFile='prices-latest.json';
-const snapshotPrices=new Map();
+const snapshotPrices=new Map(), quoteTimes=new Map();
 const snapshotAliasKeys=new Set();  // V0.62: 제작 자료 표기 별칭 키(거타 정식 품명이 아니라 라이브 조회 대상에선 뺀다)
 let priceSnapshot=null;
 const snapshotShop=entry=>entry[0]==null?null:entry[1]?Math.floor(entry[0]*1.3):entry[0];
@@ -19,6 +19,7 @@ function saveLiveItemStore(store){
 }
 function applyLiveEntry(key,id,entry,stamp){
  const sell=entry[0]==null?null:Number(entry[0]), bonus=!!entry[1], market=entry[2]==null?null:Number(entry[2]);
+ quoteTimes.set(key,stamp);
  snapshotPrices.set(key,[sell,bonus?1:0,market]);
  if(sell!=null)catalogShop.set(key,[sell,bonus]);
  if(id!=null){
@@ -42,6 +43,7 @@ function rememberLivePrices(items, at){
   const key=canon(it.name), id=ids.get(key)??null;
   const existing=snapshotPrices.get(key)||null;
   const prior=Array.isArray(store[key])?store[key]:null;
+  if(stamp<(quoteTimes.get(key)||priceSnapshot?.at||0))continue;
   if(prior && (Number(prior[3])||0)>stamp)continue;
   const rawShop=it.rawShop!=null&&Number.isFinite(Number(it.rawShop))?Number(it.rawShop)
    :(it.sell!=null&&Number.isFinite(Number(it.sell))?Number(it.sell):null);
@@ -69,7 +71,7 @@ function applyLiveItemMemory(){
  for(const [key,entry] of Object.entries(store)){
   if(!Array.isArray(entry)||entry.length<4)continue;
   const stamp=Number(entry[3])||0;
-  if(stamp<=floor)continue;
+  if(stamp<=Math.max(floor,quoteTimes.get(key)||0))continue;
   applyLiveEntry(key,ids.get(key)??null,entry,stamp);applied++;
  }
  return applied;
@@ -82,13 +84,16 @@ function applySnapshot(data){
  for(const [name,entry] of Object.entries(data.items)){
   if(!Array.isArray(entry))continue;
   const shop=snapshotShop(entry), key=canon(name);
+  if((quoteTimes.get(key)||0)>at)continue;
+  quoteTimes.set(key,at);
   snapshotPrices.set(key,entry);
-  if(shop!=null)catalogShop.set(key,[entry[0],!!entry[1]]);
+  if(shop!=null)catalogShop.set(key,[entry[0],!!entry[1]]);else catalogShop.delete(key);
   const id=ids.get(key);
   if(id==null)continue;
   const item=DATA.items[id];
-  if(shop!=null)item[1]=shop;
-  if(entry[2]!=null)item[2]=entry[2];
+  item[1]=shop;
+  item[2]=entry[2]??null;
+  if(shop==null)rawPrices.delete(id);
   if(shop!=null)rawPrices.set(id,[entry[0],!!entry[1]]);
   livePrices.set(id,at);
   applied++;
@@ -96,8 +101,12 @@ function applySnapshot(data){
  // V0.62: 제작 자료 표기 차이(예: '화룡불꽃' ↔ '화룡의불꽃') 별칭 — 정식 품명의 시세를 별칭 이름으로도 찾게 한다.
  for(const [alias,target] of Object.entries(data.aliases||{})){
   if(typeof alias!=='string'||typeof target!=='string')continue;
+  const bound=/거래불가|계정귀속|\(거불\)/;
+  if(bound.test(alias)!==bound.test(target))continue;
   const key=canon(alias), entry=snapshotPrices.get(canon(target));
   if(!entry)continue;
+  if((quoteTimes.get(key)||0)>at)continue;
+  quoteTimes.set(key,at);
   snapshotPrices.set(key,entry);snapshotAliasKeys.add(key);
  }
  priceSnapshot={at,applied,total:snapshotPrices.size,server:data.server?.name||'주작',groups:data.groups||null,aliases:snapshotAliasKeys.size};

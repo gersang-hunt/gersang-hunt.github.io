@@ -511,7 +511,10 @@ def build_aliases(craft_names: dict[str, str], items: dict[str, dict],
         if not targets:
             targets = unit_by_stripped.get(key, [])
         if len(targets) == 1 and targets[0] in universe:
-            aliases[display] = universe[targets[0]]
+            def restricted(label):
+                return any(tag in label for tag in ('거래불가','계정귀속','(거불)'))
+            if restricted(display) == restricted(universe[targets[0]]):
+                aliases[display] = universe[targets[0]]
     return aliases
 
 

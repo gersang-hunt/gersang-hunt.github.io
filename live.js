@@ -1,7 +1,8 @@
 const liveKey='jujak-geota-groups-v1';
 let imported=[];
 try{imported=JSON.parse(localStorage.getItem(liveKey)||'[]');}catch{}
-const canon=s=>s.normalize('NFKC').replace(/[\s_]/g,'').replace(/\(거래불가\)$/,'');
+const canon=s=>s.normalize('NFKC').replace(/[\s_]/g,'');
+for(const item of DATA.items)if(/거래불가|계정귀속|\(거불\)/.test(item[0]))item[3]='x';
 const ids=new Map(DATA.items.map((x,i)=>[canon(x[0]),i]));
 const modes=new Map(Object.entries(DATA.defaults).map(([n,m])=>[canon(n),m]));
 for(const [, , ,rows] of DATA.places)for(const [id,,fixed] of rows){
@@ -21,11 +22,11 @@ function integrate(g){
   const item=DATA.items[id];
   if(it.image)icons.set(id,it.image);
   if(!g.source || (['saved','browser','snapshot'].includes(g.source) && !(livePrices.get(id)>Date.parse(g.at)))){
-   if(it.shop!=null)item[1]=it.shop;
+   if(it.shop!=null||g.source==='snapshot'&&it.rawShop===null)item[1]=it.shop;
    item[2]=it.market;livePrices.set(id,Date.parse(g.at));
    if(it.rawShop!=null)rawPrices.set(id,[it.rawShop,it.bonus]);
   }
-  if(it.unavailable)item[3]='x';
+  if(it.unavailable||/거래불가|계정귀속|\(거불\)/.test(it.name))item[3]='x';
   else if(/반지|가락지|지환/.test(it.name)&&!/제조서|거래불가|깨진|상자|조각|금강석가락지/.test(it.name))item[3]='r';
   if(modes.has(k))DATA.defaults[item[0]]=modes.get(k);
   // V0.57: profile[3]은 '(솔로사냥)' 확률 행 표시(1). 화면에서 표기를 붙이려면 그대로 넘긴다.
