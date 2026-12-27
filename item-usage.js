@@ -268,6 +268,8 @@
    next.type='button';next.setAttribute('aria-label',drop.name+' 가격과 사용처 보기');
    next.onclick=()=>{trail.push(current);openItem({name:drop.name},true,true);};
    info.append(next);
+   if(drop.solo)info.append(element('small','솔로사냥','use-qty'));
+   if(drop.line)info.append(element('small','원본 '+drop.line+'행','usage-note'));
    info.append(element('span',drop.chance!=null?drop.chance.toLocaleString('ko-KR',{maximumFractionDigits:3})+'%':'확률 미확인', 'use-qty'));
    const stored=snapOf(drop.name);
    const mkt=stored.market??drop.market;
