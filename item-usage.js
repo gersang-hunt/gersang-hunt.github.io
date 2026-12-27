@@ -351,6 +351,7 @@
     else btn.append(fallbackTile());
     const info=element('div',null,'drop-info');
     info.append(element('strong',m.name));
+    if(m.solo)info.append(element('small',m.mixed?'솔로사냥 · 조건 미표기 혼재':'솔로사냥'));
     if(m.location)info.append(element('small',m.location));
     btn.append(info);
     li.append(btn);
@@ -359,6 +360,13 @@
    const wrap=element('div',null,data.monsters.length>12?'drop-scroll':'drop-flat');
    wrap.append(list);
    box.append(head,wrap);content.append(box);
+  }
+  if(data.pendingSources?.length){
+   const note=element('details',null,'usage-note');
+   note.append(element('summary','획득처 확인 필요 · '+data.pendingSources.length+'건'),
+    element('p','도감과 드랍표가 일치하지 않아 연결을 보류했어요.'),
+    element('p',data.pendingSources.map(m=>m.name).join(' · ')));
+   content.append(note);
   }
   if(data.audit)content.append(element('p',data.audit.registered?'전체 품목 대조 대상 · 숫자는 국내 자료에서 확인한 사용처 수입니다.':'이 이름은 대조한 도감 목록에서 확인되지 않았습니다.','usage-note'));
   if(!data.live)content.append(element('p',data.rows.length?'외부 도감 조회가 되지 않아 확인해 둔 자료를 표시했어요.':'외부 도감에서 이 품목의 사용처를 확인하지 못했어요.','usage-note'));

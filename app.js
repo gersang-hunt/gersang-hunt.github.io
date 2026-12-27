@@ -276,7 +276,7 @@ function showDropRows(result,c,rebuild) {
     applied.className='applied '+row.applied;
     applied.textContent=row.unavailable?'거래불가':row.price==null?'보류':currency.format(row.price);
     tr.querySelector('.income').textContent=c.invalid||row.unavailable?'—':row.unknown?'미산정':row.price==null?'보류':money(row.income);
-    tr.querySelector('.type').textContent=[row.ring?'레어 반지':row.high?'고가':row.unavailable?'거래불가':'',row.shopDefault&&!row.unavailable?'국내 사용처 0건 · 기본 상재':'',row.soloOdds?'솔로사냥 확률':''].filter(Boolean).join(' · ');
+    tr.querySelector('.type').textContent=[row.ring?'레어 반지':row.high?'고가':row.unavailable?'거래불가':'',row.shopDefault&&!row.unavailable?'국내 사용처 0건 · 기본 상재':'',row.soloOdds?(row.profile.some(p=>!p[3])?'솔로사냥 · 조건 미표기 혼재':'솔로사냥 확률'):''].filter(Boolean).join(' · ');
     const odds=tr.querySelector('.dropOdds');
     odds.textContent=row.high && !c.invalid && row.quantity>0 ? percentage(-Math.expm1(row.log))+' · 평균 '+quantities.format(c.hours/row.exactQuantity)+'시간/개' : '';
     tr.classList.toggle('high',row.high);
