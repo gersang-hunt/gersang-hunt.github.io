@@ -1,7 +1,7 @@
 'use strict';
 (() => {
  const dialog=$('usageDialog'), content=$('usageContent');
- let ticket=0, current=null;
+ let ticket=0, current=null, afterClose=null;
  const trail=[];
  let restoring=false;  // 뒤로가기(popstate)로 이전 품목을 되돌리는 중 — history 엔트리를 새로 쌓지 않는다
  function element(tag,text,cls) {
@@ -248,9 +248,15 @@
    const jump=element('button','사냥터 드랍 표·예상수익에서 보기 →','monster-ground-btn');
    jump.type='button';
    jump.onclick=()=>{
+    // Wait for the entire item trail to unwind before changing tabs.
+    afterClose=()=>{
+     const url=new URL(location.href);
+     url.searchParams.delete('item');
+     history.replaceState(history.state,'',url);
+     openHuntView('drops',true,true);
+     loadGroup(monster.groupId,monster.groupName||monster.name,'drops');
+    };
     dialog.close();
-    loadGroup(monster.groupId,monster.groupName||monster.name,'drops');
-    if(typeof openHuntView==='function')openHuntView('drops',true,true);
    };
    box.append(jump);
   }
@@ -442,7 +448,7 @@
   }
  }
  async function openItem(row, fromCatalog=false, continuing=false, kind=null) {
-  const token=++ticket;
+  const token=++ticket, fromHistory=restoring;
   await window.GersangCatalog?.ready?.catch(()=>null);
   if(token!==ticket)return;
   if(/거래불가|계정귀속|\(거불\)/.test(row.name))row={...row,unavailable:true};
@@ -489,7 +495,7 @@
   if(fresh)dialog.showModal();
   // V0.58: 팝업이 열릴 때·다른 품목으로 넘어갈 때마다 history 엔트리를 하나씩 쌓는다.
   // 뒤로가기는 이전 품목으로 되돌아가고, 첫 품목에서 뒤로가면 팝업을 닫는다.
-  if(!restoring)gsOverlay.push('usage',step?stepBackByHistory:()=>dialog.close());
+  if(!fromHistory)gsOverlay.push('usage',step?stepBackByHistory:()=>dialog.close());
   dialog.querySelector('.usage-scroll').scrollTop=0;
   try{
    const apiUrl='/api/item-usage?v=362&name='+encodeURIComponent(row.name)+(row.isMonster?'&type=monster':catItem||row.catalogId?'&type=item':'')+(row.fromItem?'&from='+encodeURIComponent(row.fromItem):'');
@@ -582,7 +588,8 @@
   ticket++;
   trail.length=0;
   current=null;
-  gsOverlay.close('usage');  // ✕·ESC·배경 클릭·'계산기에서 열기' 등 화면에서 직접 닫힘 — 쌓인 엔트리 정리(뒤로가기로 이미 닫혔으면 할 일 없음)
+  const next=afterClose;afterClose=null;
+  gsOverlay.close('usage',next);  // ✕·ESC·배경 클릭·'계산기에서 열기' 등 화면에서 직접 닫힘 — 쌓인 엔트리 정리(뒤로가기로 이미 닫혔으면 할 일 없음)
  });
  gsOverlay.closeOnBackdrop(dialog);
 })();

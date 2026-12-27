@@ -69,10 +69,11 @@ openHuntView(location.hash.slice(1),false);
    팝업/모달/드로어가 열리면 history 엔트리를 하나 쌓고({gsOverlay:key}), 뒤로가기(popstate)로
    그 엔트리를 빠져나오면 페이지 이탈 대신 가장 위에 열린 창만 닫는다.
    ✕·배경·ESC처럼 화면에서 직접 닫으면 남은 엔트리를 history.go()로 되돌리고,
-   그때 따라오는 popstate는 ignorePops로 무시해 이중 호출·루프를 막는다. */
+   그때 따라오는 popstate는 afterPops로 무시해 이중 호출·루프를 막는다. */
 window.gsOverlay=(() => {
  const stack=[];   // [{key,id,entryActive,onPop}] — 마지막 항목이 가장 위에 열린 창
- let sequence=0, ignorePops=0;
+ let sequence=0;
+ const afterPops=[];
  const top=()=>stack[stack.length-1];
  // 새로 열림(또는 같은 창의 다음 단계): 엔트리를 쌓고 스택에 올린다.
  // onPop: 뒤로가기로 이 차례가 됐을 때 할 일 — history는 이미 빠져나왔으므로 UI만 닫는다.
@@ -83,13 +84,14 @@ window.gsOverlay=(() => {
   return item.id;
  }
  // 화면에서 직접 닫힘: 맨 위에 같은 key 항목이 쌓여 있으면(연속 품목 등) 그만큼 한 번에 되돌린다.
- function close(key){
+ function close(key,afterClose){
   let count=0;
   while(stack.length && stack[stack.length-1].key===key){
    const item=stack.pop();
    if(item.entryActive){item.entryActive=false;count++;}
   }
-  if(count){ignorePops++;history.go(-count);}
+  if(count){afterPops.push(afterClose);history.go(-count);}
+  else afterClose?.();
  }
  // 해시 탭 이동처럼 뷰 자체가 바뀔 때: 오버레이가 깔아 둔 현재 엔트리를 새 뷰 엔트리로 바꿔치기한다.
  // (모바일 드로어에서 메뉴를 누르면 openHuntView가 먼저 바꿔치기하고 뒤이어 드로어 UI만 닫힌다)
@@ -109,7 +111,7 @@ window.gsOverlay=(() => {
   dialog.addEventListener('click',event=>{if(down&&event.target===dialog)dialog.close();down=false;});
  }
  window.addEventListener('popstate',event=>{
-  if(ignorePops>0){ignorePops--;return;}
+  if(afterPops.length){afterPops.shift()?.();return;}
   const item=top();
   if(!item){
    // 앞으로 가기로 돌아온 지난 팝업 엔트리처럼 스택에 없는 오버레이 상태는 지워 둔다.
