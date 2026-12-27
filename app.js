@@ -332,7 +332,7 @@ for (const id of ['search','itemSearch']) $(id).addEventListener('input',()=>ren
 document.addEventListener('click',event=>{
   const button=event.target.closest('button[data-place]');
   if(!button)return;
-  if(button.dataset.groupId){loadGroup(Number(button.dataset.groupId),button.dataset.place);return;}
+  if(button.dataset.groupId){loadGroup(button.dataset.groupId.startsWith('m:')?button.dataset.groupId:Number(button.dataset.groupId),button.dataset.place);return;}
   resetGroundFinder('drops');
   tabGrounds.drops=button.dataset.place;
   $('place').value=button.dataset.place;

@@ -273,7 +273,7 @@
       q: rec.q != null ? rec.q : baseQty,
       off: !!rec.off,
       craft: !!rec.craft,
-      price: rec.price
+      price: Number.isFinite(rec.price) && rec.price >= 0 ? rec.price : null
     };
   }
   function setMat(name, patch) {
@@ -992,6 +992,10 @@
       input.value = st.price != null ? st.price : (p.price != null ? p.price : '');
       input.setAttribute('aria-label', name + ' 단가');
       const commit = () => {
+        if (!input.checkValidity()) {
+          input.reportValidity();
+          return;
+        }
         state.editing = '';
         setMat(name, { price: input.value === '' ? null : Number(input.value) });
         render();
@@ -1042,7 +1046,15 @@
     qin.step = '1';
     qin.value = st.q;
     qin.setAttribute('aria-label', name + ' 수량');
-    qin.onchange = () => { setMat(name, { q: Math.max(0, Number(qin.value) || 0) }); render(); };
+    qin.onchange = () => {
+      if (!qin.checkValidity()) {
+        qin.reportValidity();
+        qin.value = st.q;
+        return;
+      }
+      setMat(name, { q: Number(qin.value) || 0 });
+      render();
+    };
     const plus = el('button', '+', 'craft-step');
     plus.type = 'button';
     plus.setAttribute('aria-label', name + ' 수량 늘리기');

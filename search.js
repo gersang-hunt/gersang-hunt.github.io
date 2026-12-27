@@ -136,7 +136,7 @@ async function loadGroup(id,name,view='hunt'){
   const targetName=targetRaw&&String(targetRaw).replace(/\([風火水雷土木豊武]\)$/,'');
   const direct=ext && targetName && window.chrome?.runtime?.sendMessage
    ? chrome.runtime.sendMessage(ext,{type:'price',id,name:targetName}).catch(e=>({error:e.message})) : null;
-  const resp=await fetch('/api/group?id='+id,{cache:'no-store'});let g=await resp.json();if(sequence!==field.sequence)return;
+  const resp=await fetch('/api/group?id='+encodeURIComponent(id),{cache:'no-store'});let g=await resp.json();if(sequence!==field.sequence)return;
   if(!resp.ok)throw Error(g.error);
   const previous=imported.find(x=>x.id===id);
   g=withSavedPrices(g,previous);

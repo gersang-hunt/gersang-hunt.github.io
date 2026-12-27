@@ -107,7 +107,7 @@ function collectGoals(keys,c){
  scoreGoals(results,keys);
  const order=$('goalOrder').value;
  results.sort((a,b)=>(['total','cash'].includes(order)?0:Number(b.known)-Number(a.known))||
-  b[order]-a[order]||b.cash-a.cash||a.g.id-b.g.id);
+  b[order]-a[order]||b.cash-a.cash||String(a.g.id).localeCompare(String(b.g.id),'ko',{numeric:true}));
  return results;
 }
 function goalChance(p){
@@ -133,15 +133,15 @@ function goalCard(r,index,c,isOpen){
  const top=r.sales.find(x=>x.row.applied==='m');
  const market=r.total?'전체 매출 중 육의전 '+quantities.format(Math.round(1000*r.calc.m/r.total)/10)+'%':'매출 확인 필요';
  const lead=top?' · 육의전 최대 기여 '+esc(top.row.name)+' '+hourly(top.row.income)+'/시간':'';
- return '<article class="goal-card'+(best?' chosen':'')+'"><header><span class="ordinal">'+(index+1)+'</span><div><button class="link" data-goal-group="'+r.g.id+'">'+esc(r.g.name)+'</button> <small>'+esc(r.place.element)+' · '+esc(r.g.location||'')+' · #'+r.g.id+'</small></div><b>'+(r.known?(best?'추천 · ':'')+r.score.toFixed(1)+'점':'추천 보류')+'</b></header>'+
+ return '<article class="goal-card'+(best?' chosen':'')+'"><header><span class="ordinal">'+(index+1)+'</span><div><button class="link" data-goal-group="'+esc(String(r.g.id))+'">'+esc(r.g.name)+'</button> <small>'+esc(r.place.element)+' · '+esc(r.g.location||'')+' · #'+esc(String(r.g.id))+'</small></div><b>'+(r.known?(best?'추천 · ':'')+r.score.toFixed(1)+'점':'추천 보류')+'</b></header>'+
  '<div class="goal-grid"><div><small>판매 가정 매출 / 시간</small><strong>'+hourly(r.cash)+'</strong><small>'+h+'시간 '+money(r.cash)+'</small></div><div><small>전체 매출 / 시간</small><strong>'+hourly(r.total)+'</strong><small>'+h+'시간 '+money(r.total)+(r.partial?' · 일부 미산정':'')+'</small></div></div>'+
  '<p>'+h+'시간 목표템 기대량 · 모두 1개 이상 '+(r.known?goalChance(r.sessionOdds)+' (1부대 '+goalChance(r.odds)+')':'확률 미확인')+'</p><div class="goal-stats">'+stats+'</div>'+
- '<details data-ledger="'+r.g.id+'"'+(isOpen?' open':'')+'><summary>매출 내역 · '+market+lead+'</summary><p>품목별 판매 비율은 이 검색의 모든 편성에 적용됩니다. 금액은 판매 가정 기준 시간당 매출입니다.</p><div class="ledger">'+ledger+'</div></details></article>';
+ '<details data-ledger="'+esc(String(r.g.id))+'"'+(isOpen?' open':'')+'><summary>매출 내역 · '+market+lead+'</summary><p>품목별 판매 비율은 이 검색의 모든 편성에 적용됩니다. 금액은 판매 가정 기준 시간당 매출입니다.</p><div class="ledger">'+ledger+'</div></details></article>';
 }
 function updateItemRanking(){
  if(!goalIndex)return;
  const choices=goalNames(),body=$('goalRows'),state=$('goalState');
- const expanded=new Set([...body.querySelectorAll('details[open]')].map(x=>Number(x.dataset.ledger)));
+ const expanded=new Set([...body.querySelectorAll('details[open]')].map(x=>x.dataset.ledger));
  body.replaceChildren();
  showGoalChips(choices);
  $('resetSales').hidden=!saleOverrides.size;
@@ -171,7 +171,7 @@ function updateItemRanking(){
    state.textContent+='\n‘'+exposed.row.name+'’ 전량 미판매 시 '+r.g.name+' 매출은 시간당 '+money((r.cash-exposed.amount)/c.hours)+' · 추천 '+next.g.name;
   }
  }
- body.innerHTML=results.slice(0,visibleGoals).map((row,i)=>goalCard(row,i,c,expanded.has(row.g.id))).join('')+
+ body.innerHTML=results.slice(0,visibleGoals).map((row,i)=>goalCard(row,i,c,expanded.has(String(row.g.id)))).join('')+
  (results.length>visibleGoals?'<button data-more>다음 사냥터 더 보기</button>':'');
 }
 window.updateItemRanking=updateItemRanking;
@@ -230,7 +230,7 @@ $('goalRows').addEventListener('change',e=>{
 $('goalRows').addEventListener('click',e=>{
  if(e.target.closest('[data-more]')){visibleGoals+=15;updateItemRanking();return;}
  const button=e.target.closest('button[data-goal-group]');if(!button)return;
- const group=[...goalIndex.groups,...imported].find(g=>g.id===Number(button.dataset.goalGroup));
+ const group=[...goalIndex.groups,...imported].find(g=>String(g.id)===button.dataset.goalGroup);
  if(group)loadGroup(group.id,group.name);
 });
 
