@@ -537,6 +537,7 @@
   if(monster.location)box.append(element('p','출현지 · '+monster.location,'usage-note'));
   if(monster.group)box.append(element('p','편성 · '+monster.group,'usage-note'));
   if(monster.formation?.length)box.append(element('p','출현 구성 · '+monster.formation.map(([name,count])=>name+' × '+count).join(', '),'usage-note'));
+  if(window.huntXp)box.append(window.huntXp.panel(monster.name,monster.formation));
   if(monster.groundNote)box.append(element('p',monster.groundNote,'usage-note'));
   if(monster.groupId!=null && typeof loadGroup==='function'){
    const jump=element('button','사냥터 드랍 표·예상수익에서 보기 →','monster-ground-btn');

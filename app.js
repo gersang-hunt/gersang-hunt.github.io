@@ -306,6 +306,13 @@ function render(rebuild=true) {
   $('simCurrent').textContent = activeGround('sim');
   $('detailStatus').textContent = detail.place.name+' · '+detail.rows.length+'품목'+(detail.pending?' · 미산정 '+detail.pending+'건':'');
   $('monsters').innerHTML = '<p class="hint">한 부대 기준</p><ul>'+detail.formation.map(([name,count])=>'<li>'+escapeHtml(name)+' × '+count+'</li>').join('')+'</ul>';
+  if(window.huntXp){
+    const el=$('formation');
+    let host=$('groundXp');
+    if(!host){host=document.createElement('div');host.id='groundXp';el.before(host);}
+    const id=JSON.stringify([detail.place.name,detail.formation]);
+    if(host.dataset.key!==id){host.replaceChildren(window.huntXp.panel(detail.place.name,detail.formation,true));host.dataset.key=id;}
+  }
   const live=liveMeta.get(detail.place.name);
   const stamp=at=>new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST';
   $('liveInfo').textContent=live?live.location+' · '+(live.source==='rates'?(window.priceSnapshot?'거타 시세 · 마지막 갱신 '+stamp(window.priceSnapshot.at)+' · 편성·확률표는 저장 자료':'실시간 조회 불가 · 저장 편성·확률표 사용 · 단가는 기존 확인값(기본 2026. 11. 24.) 또는 미확인'):(live.source==='browser'?'내 브라우저에서 거타 조회 ':live.source==='snapshot'?'거타 시세 · 마지막 갱신 ':live.source==='saved'?'마지막 확인 ':'거타 조회 ')+(live.source==='rates'?'':stamp(live.at)))+(live.missing.length?' · 일부 수익 제외 · 확률표 미연결: '+live.missing.join(', '):''):(window.priceSnapshot?'기본 편성표 · 거타 시세 마지막 갱신 '+stamp(window.priceSnapshot.at)+' · 사냥터를 검색해 선택하면 확률표를 다시 불러옵니다':'기본 검산표 · 2026. 11. 24. · 사냥터를 검색해 선택하면 시세 조회');

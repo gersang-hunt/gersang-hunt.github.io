@@ -128,7 +128,7 @@ function simSchedule(result,c){
  let xpPlace='';
  function showXp(){
    const formation=liveMeta.get(current.place.name)?.formation||[];
-   const monsters=current.formation.map(([name,count])=>[count,formation.find(m=>m[0]===name)?.[2]??confirmedXp[canon(name)]]);
+   const monsters=current.formation.map(([name,count])=>[count,window.huntXp?.unit(name)??formation.find(m=>m[0]===name)?.[2]??confirmedXp[canon(name)]]);
    const known=monsters.every(([,exp])=>Number.isFinite(exp));
    const pack=known?monsters.reduce((n,[count,exp])=>n+count*exp,0):null;
    if(xpPlace!==current.place.name){$('xpPack').value='';xpPlace=current.place.name;}

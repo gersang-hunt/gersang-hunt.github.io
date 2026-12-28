@@ -3277,3 +3277,10 @@ details > summary:active { background-color: rgba(255, 255, 255, .045); }
 #usageContent .use-family td{padding-block:4px}
 #usageContent .use-family td button{min-height:0;height:auto;line-height:1.4;padding:4px 9px}
 }
+.hunt-xp{margin:10px 0;padding:12px 15px;border:1px solid #303d54;border-radius:12px;background:#111925;color:#dbe6f6;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+.hunt-xp summary{cursor:pointer;color:#80ccff;padding:4px 0;font-weight:650}
+.hunt-xp b,.hunt-xp strong{color:#7be5c2}
+.hunt-xp p,.hunt-xp small{font-size:13px;color:#aabbd2;margin:4px 0}
+.hunt-xp details:last-child>summary{color:#ffcc86}
+.hunt-xp details>b{display:block;margin-top:10px}
+.hunt-xp .xp-line{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;border-bottom:1px solid #253044;font-variant-numeric:tabular-nums}
