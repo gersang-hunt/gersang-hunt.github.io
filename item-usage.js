@@ -16,10 +16,17 @@
  function image(src) {
   const img=element('img');img.alt='';img.loading='lazy';img.src=src;img.onerror=()=>img.remove();return img;
  }
+ // Validate both fields. Brackets in names such as 열쇠[1] are literal.
+ function codedDrop(name){
+  const m=String(name).match(/^(.+?)\s+\[(\d+)\]$/);
+  const entry=m&&window.GersangCatalog?.current?.db.items[m[2]];
+  return entry&&canon(entry.name)===canon(m[1])?{id:m[2],name:entry.name}:null;
+ }
  function catalogNodeFor(name,preferHero=false) {
   const gc=window.GersangCatalog;
   if(!gc)return null;
-  const hit=preferHero?(gc.findHero(name)||gc.findItem(name)):(gc.findItem(name)||gc.findHero(name));
+  const code=codedDrop(name);
+  const hit=code?gc.findItem(code.name,code.id):preferHero?(gc.findHero(name)||gc.findItem(name)):(gc.findItem(name)||gc.findHero(name));
   return hit?.image?gc.createSpriteImg(hit):null;
  }
  function paintLinks(links) {
@@ -378,7 +385,9 @@
    const stored=snapOf(drop.name);
    const mkt=stored.at?stored.market:drop.market;
    const shp=stored.at?stored.shop:(drop.shop!=null?(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):null);
-   const priceText=drop.unavailable?'거래불가':(mkt!=null?'육의전 '+currency.format(mkt)+'냥':(shp!=null?'상재 '+currency.format(shp)+'냥':'시세 미확인'));
+   const code=codedDrop(drop.name);
+   const shared=code?snapOf(code.name).shop:null;
+   const priceText=drop.unavailable?'거래불가':(mkt!=null?'육의전 '+currency.format(mkt)+'냥':(shp!=null?'상재 '+currency.format(shp)+'냥':shared!=null?'동명 상재 참고 '+currency.format(shared)+'냥':'시세 미확인'));
    info.append(element('small',priceText));
    li.append(info);list.append(li);
   }
@@ -440,7 +449,7 @@
   content.replaceChildren(...sections,list,panels);select(first);
   const db=window.GersangCatalog?.current?.db, row=current.row;
   if(db){
-   const matches=catalogMatches(db,row.name);
+   const matches=catalogMatches(db,row.baseName||row.name);
    if(row.name==='송편')matches.push({type:'몬스터',id:'',r:row});
    if(matches.length>1){
     const choices=element('section',null,'drop-sources');
@@ -457,7 +466,7 @@
      if(!select.value)return;
      const {type,id,r}=matches[Number(select.value)];
      trail.push(current);
-     openItem({name:r.name,catalogId:type==='아이템'?id:null,heroCode:type==='장수'?id:null,isMonster:type==='몬스터'},true,true);
+     openItem({name:row.baseName&&type==='아이템'?r.name+' ['+id+']':r.name,catalogId:type==='아이템'?id:null,heroCode:type==='장수'?id:null,isMonster:type==='몬스터'},true,true);
     };
     choices.append(select);content.prepend(choices);
    }
@@ -516,8 +525,8 @@
     element('p',data.pendingSources.map(m=>m.name).join(' · ')));
    content.append(note);
   }
-  if(data.audit)content.append(element('p',data.audit.registered?'전체 품목 대조 대상 · 숫자는 국내 자료에서 확인한 사용처 수입니다.':'이 이름은 대조한 도감 목록에서 확인되지 않았습니다.','usage-note'));
-  if(!data.live)content.append(element('p',data.rows.length?'외부 도감 조회가 되지 않아 확인해 둔 자료를 표시했어요.':'외부 도감에서 이 품목의 사용처를 확인하지 못했어요.','usage-note'));
+  if(data.audit&&!current.row.baseName)content.append(element('p',data.audit.registered?'전체 품목 대조 대상 · 숫자는 국내 자료에서 확인한 사용처 수입니다.':'이 이름은 대조한 도감 목록에서 확인되지 않았습니다.','usage-note'));
+  if(!data.live&&!current.row.baseName)content.append(element('p',data.rows.length?'외부 도감 조회가 되지 않아 확인해 둔 자료를 표시했어요.':'외부 도감에서 이 품목의 사용처를 확인하지 못했어요.','usage-note'));
   paintLinks(data.links);
  }
  function snapOf(name) {
@@ -536,12 +545,14 @@
   const exactLocal=local && useKey(local[0])===useKey(row.name);
   const stored=snapOf(row.name);
   const hasSnapshot=snapshotPrices.has(canon(row.name));
+  const shared=row.baseName?snapOf(row.baseName).shop:null;
   const shop=catalog?hasSnapshot?stored.shop:((base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null)??stored.shop):row.shop;
   const importedMarket=exactLocal && livePrices.has(id)?local[2]:null;
   const fallbackMarket=hasSnapshot?stored.market:((exactLocal?local[2]:null)??listing?.amount??null);
   const market=catalog?(liveListing?liveListing.amount:hasSnapshot?stored.market:(importedMarket??fallbackMarket)):row.auction;
   for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
-   const part=element('div');part.append(element('small',label),element('strong',row.unavailable?'거래불가':value==null?(catalog&&liveListing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
+   const useShared=mode==='s'&&value==null&&shared!=null&&!row.unavailable;
+   const part=element('div');part.append(element('small',useShared?'상재가 · 동명 품목 참고':label),element('strong',useShared?money(shared):row.unavailable?'거래불가':value==null?(catalog&&liveListing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
    if(catalog && mode==='m' && (liveListing||market!=null)){
     const srcLabel=liveListing?.source||(stored.at>priceSnapshot?.at?'브라우저 조회 시세':stored.at?'저장된 주작 시세':(listing?.source||'계산기에 저장된 시세'));
     const time=liveListing?.asOf?new Date(liveListing.asOf):(stored.at?new Date(stored.at):null);
@@ -554,6 +565,9 @@
   const token=++ticket, fromHistory=restoring;
   await window.GersangCatalog?.ready?.catch(()=>null);
   if(token!==ticket)return;
+  if(row.catalogId&&!row.baseName&&row.name==='가면 파편'&&['10886','10889'].includes(String(row.catalogId)))row={...row,name:row.name+' ['+row.catalogId+']'};
+  const code=!row.isMonster&&!row.heroCode&&codedDrop(row.name);
+  if(code)row={...row,baseName:code.name,catalogId:code.id};
   if(/거래불가|계정귀속|\(거불\)/.test(row.name))row={...row,unavailable:true};
   const fresh=!dialog.open;                        // 팝업이 닫혀 있으면 새로 연다
   const step=continuing&&!fresh;                    // 열린 팝업에서 이전 품목·관련 품목으로 이동
