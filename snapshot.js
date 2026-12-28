@@ -71,21 +71,22 @@ function applyLiveItemMemory(){
  for(const [key,entry] of Object.entries(store)){
   if(!Array.isArray(entry)||entry.length<4)continue;
   const stamp=Number(entry[3])||0;
-  if(stamp<=Math.max(floor,quoteTimes.get(key)||0))continue;
+  if(stamp<=(quoteTimes.get(key)||floor))continue;
   applyLiveEntry(key,ids.get(key)??null,entry,stamp);applied++;
  }
  return applied;
 }
 
 function applySnapshot(data){
- if(!data || typeof data!=='object' || !data.items)return 0;
+ if(!data || typeof data!=='object' || !data.items || data.server?.id!==2 || data.server?.name!=='주작')return 0;
  const at=Date.parse(data.updatedAt||'')||Date.now();
  let applied=0;
  for(const [name,entry] of Object.entries(data.items)){
   if(!Array.isArray(entry))continue;
   const shop=snapshotShop(entry), key=canon(name);
-  if((quoteTimes.get(key)||0)>at)continue;
-  quoteTimes.set(key,at);
+  const stamp=Date.parse(data.retained?.[name])||at;
+  if((quoteTimes.get(key)||0)>stamp)continue;
+  quoteTimes.set(key,stamp);
   snapshotPrices.set(key,entry);
   if(shop!=null)catalogShop.set(key,[entry[0],!!entry[1]]);else catalogShop.delete(key);
   const id=ids.get(key);
@@ -95,7 +96,7 @@ function applySnapshot(data){
   item[2]=entry[2]??null;
   if(shop==null)rawPrices.delete(id);
   if(shop!=null)rawPrices.set(id,[entry[0],!!entry[1]]);
-  livePrices.set(id,at);
+  livePrices.set(id,stamp);
   applied++;
  }
  // V0.62: 제작 자료 표기 차이(예: '화룡불꽃' ↔ '화룡의불꽃') 별칭 — 정식 품명의 시세를 별칭 이름으로도 찾게 한다.
@@ -105,8 +106,9 @@ function applySnapshot(data){
   if(bound.test(alias)!==bound.test(target))continue;
   const key=canon(alias), entry=snapshotPrices.get(canon(target));
   if(!entry)continue;
-  if((quoteTimes.get(key)||0)>at)continue;
-  quoteTimes.set(key,at);
+  const stamp=quoteTimes.get(canon(target))||at;
+  if((quoteTimes.get(key)||0)>stamp)continue;
+  quoteTimes.set(key,stamp);
   snapshotPrices.set(key,entry);snapshotAliasKeys.add(key);
  }
  priceSnapshot={at,applied,total:snapshotPrices.size,server:data.server?.name||'주작',groups:data.groups||null,aliases:snapshotAliasKeys.size};
@@ -124,4 +126,36 @@ function applySnapshot(data){
  try{remembered=applyLiveItemMemory();}catch{}
  if((applied||remembered) && typeof render==='function')render();
  if(applied||remembered)notifyPriceChange();
+ refreshPriceHealth();
 })();
+
+async function refreshPriceHealth(){
+ const labels={http403:'요청 거부 (403)',http401:'인증 필요',http429:'요청 제한',timeout:'시간 초과',failed:'수집 실패'};
+ const fmt=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+ let state;
+ try{
+  const response=await fetch('price-status.json',{cache:'no-store'});
+  if(response.ok)state=await response.json();
+ }catch{}
+ const main=state?.main, extra=state?.extra;
+ const info=[priceSnapshot?'주작 시세 · 마지막 저장 '+fmt(priceSnapshot.at)+' KST':'주작 시세 파일을 불러오지 못했어요'];
+ let warn=!priceSnapshot;
+ if(!main){info.push('갱신 상태 확인 불가');warn=true;}
+ else if(main.state!=='ok'){
+  info.push(fmt(main.at)+' 갱신 실패 · '+(labels[main.state]||'이전 시세 유지'));warn=true;
+ }else if(Date.parse(main.updatedAt)!==priceSnapshot?.at){
+  info.push('저장 시각이 달라요. 잠시 후 새로고침하세요.');warn=true;
+ }else{
+  info.push('주요 시세 갱신 완료');
+  if(main.retained)info.push('이전 가격 유지 '+main.retained+'종');
+  if(main.missed||main.stalePages)info.push('일부 조회 누락');
+  if(extra?.run===main.run){
+   if(extra.state!=='ok'){info.push('추가 조회 실패 · '+(labels[extra.state]||'주요 시세 유지'));warn=true;}
+   else if(extra.failed)info.push('추가 조회 '+extra.failed+'건 미확인');
+  }
+ }
+ for(const el of document.querySelectorAll('.price-health')){
+  el.textContent=info.join(' · ');el.hidden=false;
+  el.style.color=warn?'var(--gold)':'var(--muted)';
+ }
+}

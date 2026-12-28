@@ -29,6 +29,7 @@ V0.62:
 from __future__ import annotations
 
 import argparse
+import threading
 import json
 import os
 import random
@@ -77,16 +78,44 @@ UNIT_ELEMENT_SUFFIX = re.compile(r"\([風火水雷土木地金豊武日月]\)$")
 LOOSE_STRIP = re.compile(r"[()\[\]\-·]")
 
 
+class AccessStopped(Exception):
+    pass
+
+
+_stopped = threading.Event()
+_pace = threading.Lock()
+_reason = ''
+
+
+def check_access():
+    if _stopped.is_set():
+        raise AccessStopped(_reason)
+
+
+def pace(state, spacing):
+    with _pace:
+        check_access()
+        wait = spacing + random.uniform(0, spacing)
+        _stopped.wait(max(0, state["last"] + wait - time.monotonic()))
+        check_access()
+        state["last"] = time.monotonic()
+
+
 def fetch(url: str, headers: dict, timeout: int = 45, retries: int = 2) -> str:
+    global _reason
     last = None
     for attempt in range(retries + 1):
+        check_access()
         try:
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=timeout) as res:
                 return res.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             last = exc
-            # 404/400 은 재시도해도 같다. 403(일시 차단)·5xx·429 는 잠시 쉬고 다시 시도한다.
+            if exc.code in (401, 403, 429):
+                _reason = str(exc.code)
+                _stopped.set()
+                raise AccessStopped(_reason) from exc
             if exc.code in (400, 404):
                 raise
             time.sleep(2.5 * (attempt + 1))
@@ -260,6 +289,8 @@ def fetch_market_listings(category: str, name_field: str, log,
         for attempt in range(4):
             try:
                 return yukeuijeon_page(category, page)
+            except AccessStopped:
+                raise
             except Exception:  # noqa: BLE001 - 재시도 후 실패 페이지는 비운다
                 time.sleep(1.2 * (attempt + 1))
         return None
@@ -273,11 +304,7 @@ def fetch_market_listings(category: str, name_field: str, log,
     lock_state = {"last": 0.0}
 
     def worker(page: int):
-        wait = spacing + random.uniform(0, spacing)
-        gap = lock_state["last"] + wait - time.time()
-        if gap > 0:
-            time.sleep(gap)
-        lock_state["last"] = time.time()
+        pace(lock_state, spacing)
         return page, fetch_one(page)
 
     def fetch_pages(numbers: list[int]):
@@ -394,14 +421,12 @@ def verify_market_prices(targets: list[str], log, concurrency: int = 2, spacing:
     lock_state = {"last": 0.0}
 
     def worker(name: str):
-        wait = spacing + random.uniform(0, spacing)
-        gap = lock_state["last"] + wait - time.time()
-        if gap > 0:
-            time.sleep(gap)
-        lock_state["last"] = time.time()
+        pace(lock_state, spacing)
         for attempt in range(2):
             try:
                 return name, search_item_price(name), None
+            except AccessStopped:
+                raise
             except Exception as exc:  # noqa: BLE001
                 err = str(exc)
                 time.sleep(1.0 * (attempt + 1))
@@ -567,13 +592,11 @@ def main(argv=None) -> int:
 
     def worker(group: dict):
         # 거타 서버에 부담을 주지 않도록 요청 시작 간격을 벌린다.
-        wait = args.spacing + random.uniform(0, args.spacing)
-        gap = lock_state["last"] + wait - time.time()
-        if gap > 0:
-            time.sleep(gap)
-        lock_state["last"] = time.time()
+        pace(lock_state, args.spacing)
         try:
             data = fetch_group(group)
+        except AccessStopped:
+            raise
         except Exception as exc:  # noqa: BLE001
             return group, None, str(exc)
         return group, data, None
@@ -598,14 +621,16 @@ def main(argv=None) -> int:
             if index % 50 == 0 or index == len(target):
                 log(f"  {index}/{len(target)} · 성공 {results['ok']} · 실패 {len(results['fail'])} · {time.time() - started:.0f}s")
 
-    # 한 번 실패한 편성은 마지막에 천천히 한 번 더 시도한다(일시 차단·시간 초과 회복).
-    retry = [g for g in target if any(f["id"] == g["id"] and "HTTP" in f["error"] for f in results["fail"])]
+    # 일시적인 서버 오류만 추가 재시도한다.
+    retry = [g for g in target if any(f["id"] == g["id"] and "HTTP Error 5" in f["error"] for f in results["fail"])]
     if retry:
         log(f"실패 {len(retry)}건 재시도…")
         for group in retry:
             time.sleep(1.5)
             try:
                 data = fetch_group(group)
+            except AccessStopped:
+                raise
             except Exception:  # noqa: BLE001
                 continue
             results["fail"] = [f for f in results["fail"] if f["id"] != group["id"]]
