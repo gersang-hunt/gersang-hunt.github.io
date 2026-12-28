@@ -132,6 +132,61 @@
   }
   return rows.filter(r=>!skip.has(r));
  }
+ // Same result alone is insufficient: separate exchange routes and incompatible fees stay visible.
+ function reviewedUses(rows){
+  const buckets=new Map(),remove=new Set();
+  for(const row of rows){
+   if(!row.target&&!row.name||row.qty==null||!['craft','quest'].includes(row.kind))continue;
+   const key=JSON.stringify([row.kind,canon(row.target||row.name),row.qty,row.targetId||'',row.inheritedFrom||'']);
+   if(!buckets.has(key))buckets.set(key,[]);
+   buckets.get(key).push(row);
+  }
+  for(const pair of buckets.values()){
+   if(pair.length!==2)continue;
+   const a=pair.find(r=>r.target&&r.name!==r.target);
+   if(!a)continue;
+   const b=pair.find(r=>r!==a);
+   if(canon(b.name)!==canon(a.target))continue;
+   const dest=canon(b.name),note=a.detail||'',detail=b.detail||'';
+   const batch=a.name.match(/^(.+?) \((\d+)개\) 제작$/);
+   let extra='',prefix='';
+   if(a.kind==='quest'){
+    if(a.name!=='자경대원_현 · '+b.name||detail!=='의뢰인 자경대원_현')continue;
+   }else if(batch&&canon(batch[1])===dest&&a.source&&a.source===b.source&&detail.includes('공방')){
+    const explicit=detail.match(/완성품 (\d+)개/);
+    if(explicit&&explicit[1]!==batch[2])continue;
+    if(!explicit)prefix='공방 1회 '+batch[2]+'개 생산';
+   }else if(/^통합제작\/NPC교환 · 마사무네 (확률 )?변환 → /.test(a.name)){
+    const fee=note.match(/([\d,]+)만\s*냥/),cost=detail.match(/수수료 ([\d,]+)냥/);
+    if(!b.fromRecipe||!fee||!cost||!/^제작 재료 · (마사무네 · |수수료 )/.test(detail)||
+       Number(fee[1].replaceAll(',',''))*10000!==Number(cost[1].replaceAll(',',''))){
+     const flag=detail.includes('통합 제작')?'제작 경로 다름':dest==='혼의결정'?'재료 확인 필요':'수수료 확인 필요';
+     a.review=b.review=flag;
+     continue;
+    }
+    if(!detail.includes('마사무네'))prefix='마사무네';
+    if(a.name.includes('확률 변환')&&!detail.includes('확률'))prefix=[prefix,'확률 변환'].filter(Boolean).join(' · ');
+    extra=note;
+   }else if(a.fromRecipe&&b.fromRecipe&&a.name.endsWith('사신의인장')&&note===detail&&detail.includes('장과로')&&canon(a.name)===dest.replace(/\([火水風雷]\)$/,'')){
+    // The alias already resolves to the elemental product.
+   }else if(a.name==='진법/진형 · 속성의가루 10개 제작'&&note.includes('속성사_완')&&detail==='기본 품목 봉황의깃털 기준'){
+    prefix='속성사_완 · 10개 제작 · 수수료 1,000,000냥';
+    extra=note;
+   }else if(a.name==='계승 · 파괴와 혼돈의 이야기(土) 제작'&&note.includes('장과로')&&detail.includes('장과로')){
+    extra=note;
+   }else if(/^(적운혼|녹영혼|청명혼) 제작$/.test(a.name)&&note.includes('1,000만 냥')&&detail.includes('10,000,000냥')){
+    extra=note;
+   }else continue;
+   b.detail=[prefix,detail].filter(Boolean).join(' · ');
+   b.moreInfo=[b.moreInfo,a.moreInfo,extra].filter(Boolean).join(' · ');
+   b.sources=[...new Set([b.source,a.source,...b.sources||[],...a.sources||[]].filter(Boolean))];
+   b.target=a.target;
+   b.image=b.image||a.image;
+   b.preview=b.preview||a.preview;
+   remove.add(a);
+  }
+  return rows.filter(r=>!remove.has(r));
+ }
  function prepareUses(data,entry){
   const labels={use:'직접 사용',craft_material:'제작에 필요한 재료',reward:'보상',drop:'드랍 정보'};
   const rows=data.rows.map(r=>{
@@ -151,7 +206,7 @@
    }else rows.push({kind:'craft',name:product.name,target:product.name,targetId,qty,detail:['설치 자료',extra].filter(Boolean).join(' · ')});
   }
   addSocketUses(rows,entry,db);
-  return {...data,rows:combineUses(rows)};
+  return {...data,rows:reviewedUses(combineUses(rows))};
  }
 
 
@@ -210,6 +265,7 @@
     next.onclick=()=>{trail.push(current);openItem({name:target,catalogId:row.targetId},true,true);};info.append(next);
    }else info.append(element('strong',row.name));
    if(row.qty!=null || !['other','system'].includes(row.kind))info.append(element('span',row.qty==null?'필요 수량 미확인':currency.format(row.qty)+'개 필요','use-qty'));
+   if(row.review)info.append(element('small',row.review,'use-qty'));
    if(row.preview)info.append(element('small',row.preview,'result-effect'));
    if(row.detail)info.append(element('small',row.detail));
    if(row.moreInfo||row.sources?.length>1){
