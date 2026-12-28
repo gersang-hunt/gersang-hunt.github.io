@@ -186,7 +186,7 @@
   if(description && description.text!==primary?.text)box.append(factBlock(description));
   if(catDesc && catDesc!==primary?.text && catDesc!==description?.text){
    box.append(factBlock({text:catDesc,detail:catMeta||null}));
-  }else if(catMeta && !data.equipment){
+  }else if(catMeta){
    box.append(element('p',catMeta,'usage-note'));
   }
   if(!primary && !description && !catDesc && !data.equipment){
@@ -244,6 +244,7 @@
   if(monster.location)box.append(element('p','출현지 · '+monster.location,'usage-note'));
   if(monster.group)box.append(element('p','편성 · '+monster.group,'usage-note'));
   if(monster.formation?.length)box.append(element('p','출현 구성 · '+monster.formation.map(([name,count])=>name+' × '+count).join(', '),'usage-note'));
+  if(monster.groundNote)box.append(element('p',monster.groundNote,'usage-note'));
   if(monster.groupId!=null && typeof loadGroup==='function'){
    const jump=element('button','사냥터 드랍 표·예상수익에서 보기 →','monster-ground-btn');
    jump.type='button';
@@ -295,6 +296,21 @@
   box.append(drops.length?list:element('p','확률표에 등록된 드랍 품목이 없어요.','usage-note'));
   return box;
  }
+ let matchDB,byCatalogName;
+ function catalogMatches(db,name){
+  if(matchDB!==db){
+   byCatalogName=new Map();
+   for(const [type,table] of [['아이템',db.items],['장수',db.heroes]]){
+    for(const [id,r] of Object.entries(table)){
+     const key=canon(r.name);
+     if(!byCatalogName.has(key))byCatalogName.set(key,[]);
+     byCatalogName.get(key).push({type,id,r});
+    }
+   }
+   matchDB=db;
+  }
+  return [...(byCatalogName.get(canon(name))||[])];
+ }
  function paint(data) {
   if(data.monster && !(data.rows||[]).length && !data.equipment && !data.recipe){
    $('usagePrices').hidden=true;
@@ -334,10 +350,7 @@
   content.replaceChildren(...sections,list,panels);select(first);
   const db=window.GersangCatalog?.current?.db, row=current.row;
   if(db){
-   const matches=[];
-   for(const [type,table] of [['아이템',db.items],['장수',db.heroes]]){
-    for(const [id,r] of Object.entries(table))if(canon(r.name)===canon(row.name))matches.push({type,id,r});
-   }
+   const matches=catalogMatches(db,row.name);
    if(row.name==='송편')matches.push({type:'몬스터',id:'',r:row});
    if(matches.length>1){
     const choices=element('section',null,'drop-sources');
@@ -348,7 +361,7 @@
     matches.forEach(({type,id,r},i)=>{
      const selected=id===String(row.catalogId??row.heroCode??'-');
      select.append(new Option(type+' '+id+' · '+r.name,String(i),false,selected));
-     if(selected)choices.append(element('p',r.description||r.desc||r.name,'usage-note'));
+     if(selected)choices.append(element('p',type+' '+id+' · '+r.name,'usage-note'));
     });
     select.onchange=()=>{
      if(!select.value)return;
@@ -359,14 +372,16 @@
     choices.append(select);content.prepend(choices);
    }
   }
-  if(data.monsters?.length){
+  for(const related of [false,true]){
+   const cards=(data.monsters||[]).filter(m=>!!m.alternate===related);
+   if(!cards.length)continue;
    const box=element('section',null,'drop-sources');
    const head=element('div',null,'drop-head');
-   head.append(element('h3','획득처 · 드랍 몬스터 '+data.monsters.length+'종'));
-   head.append(element('p','몬스터 카드를 누르면 해당 몬스터의 드랍 품목과 확률을 볼 수 있어요.','usage-note'));
+   head.append(element('h3',(related?'관련 품목의 획득처 · ':'획득처 · 드랍 몬스터 ')+cards.length+'종'));
+   head.append(element('p',related?'품목명이나 거래 조건이 달라요. 카드에 표시된 실제 드랍 품목을 확인하세요.':'몬스터 카드를 누르면 해당 몬스터의 드랍 품목과 확률을 볼 수 있어요.','usage-note'));
    const list=element('ul',null,'drop-grid');
    const parentItemName=current?.row?.name||'';
-   for(const m of data.monsters){
+   for(const m of cards){
     const li=element('li',null,'drop-card');
     const btn=element('button',null,'drop-card-btn');
     btn.type='button';
@@ -402,7 +417,7 @@
     li.append(btn);
     list.append(li);
    }
-   const wrap=element('div',null,data.monsters.length>12?'drop-scroll':'drop-flat');
+   const wrap=element('div',null,cards.length>12?'drop-scroll':'drop-flat');
    wrap.append(list);
    box.append(head,wrap);content.append(box);
   }

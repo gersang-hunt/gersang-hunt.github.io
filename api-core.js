@@ -41752,7 +41752,8 @@ async function itemUsageResponse(query, opts={}) {
  const key = rawKey === '[유물]법륜파편(거래불가)' ? '[유물]법륜파편' : usageKey(canonicalItem(input) || input);
  // 아이템이 아니라 몬스터 이름으로 찾은 경우(또는 획득처 몬스터 카드를 직접 누른 경우): 출현지·드랍 품목·확률을 바로 보여 준다.
  if (opts.type === 'monster' || (opts.type!=='item' && input!=='송편' && !catalogNames.has(usageKey(input)) && !itemPrices[input] && !directoryNames.has(usageKey(input)))) {
-  const monster = await monsterFacts(input, canonicalItem(opts.from)||opts.from||'');
+  const from=canonicalItem(opts.from)||opts.from||'';
+  const monster=matchedGround(await monsterFacts(input,from),from);
   if (monster) return Response.json({monster,rows:[],references:[],monsters:[],knowledge:{},equipment:null,recipe:null,
    prices:{base:null,shop:null,listing:null},image:null,audit:{registered:false},links:itemReferenceLinks(input),live:false},
    {headers:{'cache-control':'public, max-age=120'}});
@@ -42176,6 +42177,47 @@ function buildGroup(g,d){
  }
  return {...g,name:displayMonster(g.name,elementCode(g)),dropVersion:3,formation,air:air*2,items:[...items.values()],missing,at:new Date().toISOString()};
 }
+// A group title is not necessarily one of its members. Match the actual
+// monster, item (including trade restrictions), probability and solo flag.
+let byRewardProfile;
+function matchedGround(facts,from){
+ if(!facts||!from)return facts;
+ const key=usageKey(from);
+ const candidates=facts.drops.filter(d=>rewardKey(d.name)===rewardKey(from));
+ const hits=candidates.filter(d=>usageKey(d.name)===key);
+ const relevant=hits.length?hits:candidates;
+ const unavailable=()=>({...facts,group:null,groupId:null,groupName:null,
+  groundNote:relevant.some(d=>d.chance!=null)?'일치하는 사냥터 편성을 확인하지 못해 몬스터별 확률만 표시합니다.':'드랍 확률이 확인되지 않아 예상수익을 계산할 수 없습니다.'});
+ if(!relevant.some(d=>d.chance!=null))return unavailable();
+ if(!byRewardProfile){
+  const map=new Map(),{names,groups}=dropIndex();
+  for(const g of groups)for(const [i,rows] of g.rows){
+   const k=usageKey(names[i][0]);
+   if(!map.has(k))map.set(k,[]);
+   for(const [w,,monster,solo] of rows)map.get(k).push({g,w,monster,solo});
+  }
+  byRewardProfile=map;
+ }
+ const exact=new Set(),variants=new Set();
+ for(const d of relevant){
+  if(d.chance==null)continue;
+  for(const {g,w,monster,solo} of byRewardProfile.get(usageKey(d.name))||[]){
+   if(w!==Math.round(d.chance*1000)||!!solo!==!!d.solo)continue;
+   if(monsterKey(monster)===monsterKey(facts.name))exact.add(g);
+   else if(!ELEMENT_TAG_END.test(monsterKey(facts.name))&&
+     monsterKey(monster).replace(ELEMENT_TAG_END,'')===monsterKey(facts.name)&&
+     g.id==='m:'+monster&&facts.element===g.element)variants.add(g);
+  }
+ }
+ const matches=[...(exact.size?exact:variants)];
+ const found=matches.find(g=>g.id===facts.groupId)||matches.find(g=>g.id==='m:'+facts.name)||
+  (matches.length===1?matches[0]:null);
+ if(!found)return unavailable();
+ return {...facts,groupId:found.id,group:found.name,groupName:found.name,
+  location:found.location||facts.location,formation:found.formation};
+}
+
+
 let itemIndex;
 function dropIndex(){
  if(itemIndex)return itemIndex;
