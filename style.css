@@ -3229,3 +3229,51 @@ details > summary:active { background-color: rgba(255, 255, 255, .045); }
   .gs-suggest-hint { display: none; }
   .gs-suggest-item { padding: .44rem .5rem; }
 }
+
+#usageContent .use-family{margin:7px 0;background:#141b28;border:1px solid #293447;border-radius:10px;overflow:hidden}
+#usageContent .use-family summary{display:flex;gap:10px;align-items:center;cursor:pointer;padding:12px;color:#ebf2ff}
+.use-family summary:before{content:'▸';color:#f3b959}
+.use-family[open] summary:before{content:'▾'}
+.use-family summary strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.use-family summary span{color:#aabbd1;font-size:12px}
+.use-family summary b,.use-family td:nth-child(2){color:#ffca75}
+.use-family summary img,.use-family summary canvas{width:26px;height:26px;object-fit:contain}
+.use-family .usage-note{padding:0 12px}
+#usageContent .use-family table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
+#usageContent .use-family :is(td,th){padding:7px 12px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-top:1px solid #273143}
+#usageContent .use-family th{position:static;color:#aabbd1;background:#101621}
+#usageContent .use-family th:last-child{width:76px}
+.use-family button,.use-more{padding:5px 10px;color:#94caff;background:#1c2a40;border:1px solid #334665;border-radius:6px;cursor:pointer}
+.use-family button:hover,.use-more:hover{background:#243d5b}
+.use-choice{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0}
+.use-choice a{color:#ffca75;font-size:12px}
+#usageContent .use-search{box-sizing:border-box;width:100%;padding:9px 12px;margin:3px 0 8px;border-radius:8px;border:1px solid #344258;background:#0e1420;color:#edf2ff}
+.use-more{width:100%;margin:10px 0}
+#usageContent .use-family [hidden],#usageContent .use-more[hidden]{display:none}
+@media(max-width:540px){#usageContent .use-family summary{gap:6px;padding:10px 7px;font-size:12px}.use-family summary span{display:none}#usageContent .use-family :is(td,th){padding:6px;font-size:12px}#usageContent .use-family th:last-child{width:56px}}
+
+#usageContent .use-grid.use-compact{grid-template-columns:1fr;gap:3px}
+#usageContent .use-compact li{padding:6px 10px;align-items:center}
+#usageContent .use-compact li>div:last-child{flex:1;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(85px,auto) minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+#usageContent .use-compact li>div:last-child>*{margin:0;overflow-wrap:anywhere}
+#usageContent .use-compact li>div:last-child>a{grid-column:4;grid-row:1}
+#usageContent .use-compact .result-effect{grid-row:2;grid-column:1/-1}
+@media(max-width:600px){
+#usageContent .use-compact li>div:last-child{grid-template-columns:minmax(0,1fr) auto}
+#usageContent .use-compact li>div:last-child>a{grid-column:2;grid-row:auto}
+#usageContent .use-compact li>div:last-child>small{grid-column:1}
+}
+#usageContent .use-choice a{white-space:nowrap;word-break:keep-all}
+#usageContent .use-family td[colspan]{text-align:left}
+#usageContent .use-family tr[hidden]{display:none}
+@media(max-width:540px){#usageContent .use-family summary span{display:inline;font-size:11px;white-space:nowrap}}
+#usageContent .use-family td>a{white-space:nowrap;color:#ffca75;font-size:12px}
+#usageContent .use-family summary::before{display:none}
+#usageContent .use-family summary{list-style:none}
+#usageContent .use-family summary::-webkit-details-marker{display:none}
+#usageContent .use-family summary::after{content:'▾';position:static;transform:none;color:#ffca75}
+#usageContent .use-family[open] summary::after{content:'▴'}
+@media(min-width:601px){
+#usageContent .use-family td{padding-block:4px}
+#usageContent .use-family td button{min-height:0;height:auto;line-height:1.4;padding:4px 9px}
+}

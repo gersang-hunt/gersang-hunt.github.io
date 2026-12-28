@@ -28,8 +28,33 @@
  function section(title,rows,empty) {
   const box=element('section'),heading=element('h3',title);box.append(heading);
   if(!rows.length){box.append(element('p',empty,'usage-note'));return box;}
-  heading.append(element('small',rows.length+'건'));const list=element('ul',null,'use-grid');
-  for(const row of rows) {
+  const grouped=groupUses(rows);
+  const total=grouped.sets.length+grouped.rest.length;
+  heading.append(element('small',total+'건'+(total!==rows.length?' · 세부 '+rows.length+'건':'')));
+  const wrap=element('div'),more=element('button',null,'use-more'),search=element('input',null,'use-search');
+  search.type='search';search.placeholder='사용처 검색 · 장비명, 효과, 제작처';search.setAttribute('aria-label','사용처 검색');
+  let limit=12;
+  function render(){
+   const terms=search.value.trim().split(/\s+/).map(t=>canon(t)).filter(Boolean),q=terms.length;
+   const match=r=>terms.every(t=>canon([r.name,r.detail,r.preview].join(' ')).includes(t));
+   const {sets,rest}=q?groupUses(rows.filter(match)):grouped;
+   wrap.replaceChildren(...sets.slice(0,limit).map(useSummary));
+   if(!sets.length&&!rest.length)wrap.append(element('p','일치하는 사용처가 없어요.','usage-note'));
+   if(rest.length){
+    const list=element('ul',null,rest.length>12?'use-grid use-compact':'use-grid');
+    for(const row of rest.slice(0,Math.max(0,limit-sets.length)))list.append(useCard(row));
+    wrap.append(list);
+   }
+   more.hidden=rest.length+sets.length<=limit;
+   more.textContent='더 보기 · '+Math.max(0,rest.length+sets.length-limit)+'건 남음';
+  }
+  search.oninput=()=>{limit=12;render();};
+  more.type='button';more.onclick=()=>{limit+=24;render();};
+  if(rows.length>12)box.append(search);
+  box.append(wrap,more);render();return box;
+ }
+ function useCard(row){
+
    const li=element('li'),info=element('div');
    const lookupName=row.target||row.name;
    const sprite=catalogNodeFor(lookupName,row.kind==='mercenary');
@@ -48,10 +73,74 @@
    if(row.preview)info.append(element('small',row.preview,'result-effect'));
    if(row.detail)info.append(element('small',row.detail));
    if(row.source)info.append(link('출처',row.source));
-   li.append(info);list.append(li);
-  }
-  box.append(list);return box;
+   li.append(info);return li;
  }
+ function groupUses(rows){
+  const groups=new Map(),rest=[];
+  for(const row of rows){
+   const grade=row.kind==='craft' && (row.name.match(/^(.+?)\s*\(\+(\d+)\)(.*)$/)||row.name.match(/^(.+?)\s+(\d+)강()$/));
+   const hit=grade?[null,grade[1]+grade[3],'강화 단계','+'+grade[2]]:row.kind==='craft' && row.name.match(/^(.+?)\s*\(([^()]+)\)\s*\(([+-]?\d+(?:\.\d+)?%?)\)$/);
+   if(!hit){rest.push(row);continue;}
+   const [,base,effect,value]=hit;
+   const key=JSON.stringify([base,row.detail,row.preview,row.qty]);
+   if(!groups.has(key))groups.set(key,{base,example:row,effects:new Map()});
+   const g=groups.get(key),id=effect+'|'+value.endsWith('%');
+   if(!g.effects.has(id))g.effects.set(id,{effect,options:[]});
+   g.effects.get(id).options.push({value,row});
+  }
+  const sets=[];
+  for(const g of groups.values()){
+   const parts=[...g.effects.values()];
+   if(!parts.some(e=>e.options.length>1)){for(const e of parts)rest.push(...e.options.map(x=>x.row));continue;}
+   for(const e of parts)e.options.sort((a,b)=>parseFloat(a.value)-parseFloat(b.value));
+   sets.push(g);
+  }
+  return {sets,rest};
+ }
+ function valueSummary(options){
+  const values=options.map(x=>x.value);
+  const nums=values.map(parseFloat),step=nums[1]-nums[0];
+  if(values.length>3 && step>0 && nums.every((n,i)=>Math.abs(n-nums[0]-i*step)<1e-7)){
+   const suffix=values[0].endsWith('%')?'%':'';
+   return values[0]+'~'+values.at(-1)+(step===1?'':' · '+Number(step.toFixed(5))+suffix+'씩');
+  }
+  if(values.length>4)return values[0]+'~'+values.at(-1)+' ('+values.length+'종)';
+  return values.join(' · ');
+ }
+ function useSummary(g){
+  const box=element('details',null,'use-family'),head=element('summary'),r=g.example;
+  const icon=catalogNodeFor(r.target||r.name)||catalogNodeFor(g.base);
+  if(icon)head.append(icon);
+  head.append(element('strong',g.base),element('span',g.effects.size===1?valueSummary([...g.effects.values()][0].options):'효과 '+g.effects.size+'종'),element('b',r.qty==null?'수량 미확인':'각 '+currency.format(r.qty)+'개'));
+  box.append(head);
+  box.addEventListener('toggle',()=>{
+   if(!box.open||box.childElementCount>1)return;
+   if(r.detail||r.preview)box.append(element('p',[r.detail,r.preview].filter(Boolean).join(' · '),'usage-note'));
+   const table=element('table'),titles=table.createTHead().insertRow(),body=table.createTBody();
+   for(const label of ['효과','수치 범위','상세'])titles.append(element('th',label));
+   for(const {effect,options} of g.effects.values()){
+    const tr=body.insertRow(),btn=element('button','보기');
+    btn.type='button';btn.setAttribute('aria-label',effect+' 수치별 품목과 출처');btn.setAttribute('aria-expanded','false');
+    tr.insertCell().textContent=effect;tr.insertCell().textContent=valueSummary(options);tr.insertCell().append(btn);
+    const sub=body.insertRow(),cell=sub.insertCell();cell.colSpan=3;sub.hidden=true;
+    btn.onclick=()=>{
+     sub.hidden=!sub.hidden;btn.textContent=sub.hidden?'보기':'접기';btn.setAttribute('aria-expanded',String(!sub.hidden));
+     if(cell.childElementCount)return;
+     const shared=options[0].row.source && options.every(x=>x.row.source===options[0].row.source) && options[0].row.source;
+     for(const {row,value} of options){
+      const tag=element('span',null,'use-choice'),next=element('button',value,'usage-next');
+      next.type='button';next.title=row.name;next.setAttribute('aria-label',row.name);
+      next.onclick=()=>{trail.push(current);openItem({name:row.target||row.name},true,true);};
+      tag.append(next);if(!shared&&row.source)tag.append(link('출처',row.source));cell.append(tag);
+     }
+     if(shared)cell.append(link('출처',shared));
+    };
+   }
+   box.append(table);
+  });
+  return box;
+ }
+
  function factBlock(fact) {
   const box=element('div',null,'knowledge-fact');
   box.append(element('p',fact.text));
@@ -337,7 +426,8 @@
   };
   list.setAttribute('role','group');list.setAttribute('aria-label','사용처 분류');
   for(const [kind,title] of kinds){
-    const button=element('button',title+' '+groups(kind).length);
+    const {sets,rest}=groupUses(groups(kind));
+    const button=element('button',title+' '+(sets.length+rest.length));
     button.type='button';button.addEventListener('click',()=>select(kind));buttons.set(kind,button);list.append(button);
   }
   const sections=[];
