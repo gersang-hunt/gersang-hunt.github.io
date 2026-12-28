@@ -327,6 +327,16 @@
     state.loading = fetch(CRAFT_FILE, { cache: 'no-store' })
       .then(r => { if (!r.ok) throw new Error('제작 자료를 불러오지 못했어요 (' + r.status + ')'); return r.json(); })
       .then(data => {
+        // Keep legacy links and labels. Apply local counts only to an exact recipe.
+        for(const [name,local] of Object.entries(window.clientTables?.recipes||{})){
+          const item=data.items[name];
+          if(!item||item.mats.length!==local.mats.length)continue;
+          const parts=new Map(local.mats.map(([n,q])=>[canon(n),q]));
+          if(parts.size!==item.mats.length||!item.mats.every(([n,q])=>parts.get(canon(n))===q))continue;
+          item.mats=item.mats.map(([n,,...rest])=>[n,parts.get(canon(n)),...rest]);
+          if(local.fee!=null&&local.fee===item.fee)item.fee=local.fee;
+          item.clientChecked=true;
+        }
         state.data = data;
         buildIndex(data);
         if (!state.name) {
@@ -929,6 +939,9 @@
     const catInfo = state.data.categories.find(c => c.id === state.cat);
     if (entry.tier) addMeta('자료', (state.cat === 'spirit' ? '거타 용병 도감(정령) · 거상짱 정령 자료 · ' : '거타 용병 도감 · 거상짱 용병·스킬 자료 · ') + String(state.data.builtAt || '').slice(0, 10));
     else if (catInfo?.src && entry.origin !== 'geota') addMeta('자료', catInfo.src + ' · ' + String(state.data.builtAt || '').slice(0, 10));
+    if(entry.clientChecked)addMeta('재료 검증','거상 설치 자료 · 수량 일치');
+    const pre=state.cat==='mercenary'&&window.clientTables?.promotions?.[entry.name];
+    if(pre&&pre.every(n=>entry.mats?.some(([m,q])=>n===m&&q===1)))addMeta('전직 경로 대조',pre.join(' · ')+' → '+entry.name);
     if (entry.cond) addMeta('조건', entry.cond);
     if (entry.effect) addMeta('효과', entry.effect);
     if (entry.fee != null) addMeta('수수료', won(entry.fee));

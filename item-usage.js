@@ -224,7 +224,7 @@
  function recipePanel(r) {
   const box=element('section',null,'set-panel');
   const head=element('div',null,'set-head');
-  const badge=({'gerniverse':'거니버스 제작 정보','gersangjjang':'거상짱 제작 정보','catalog-kr':'국내 도감 자료','catalog-overseas':'해외 도감 자료'})[r.origin]||(r.confirmed===false?'도감 자료 기준':'제작 정보');
+  const badge=r.clientChecked?'설치 자료 · 재료 대조':({'gerniverse':'거니버스 제작 정보','gersangjjang':'거상짱 제작 정보','catalog-kr':'국내 도감 자료','catalog-overseas':'해외 도감 자료'})[r.origin]||(r.confirmed===false?'도감 자료 기준':'제작 정보');
   head.append(element('h4','제작 정보'),element('span',badge,'set-badge'));
   box.append(head,recipeBody(r,true));
   const alts=(r.alternatives||[]).filter(alt=>alt&&Array.isArray(alt.materials)&&alt.materials.length);
@@ -392,9 +392,7 @@
     };
     const portrait=typeof monsterPortrait==='function'?monsterPortrait(m.name):null;
     const rawImgs=[m.image,m.image2].filter(Boolean);
-    const primaryImgs=rawImgs.filter(u=>!/cdn\.gerniverse\.app\//.test(u));
-    const blockedImgs=rawImgs.filter(u=>/cdn\.gerniverse\.app\//.test(u));
-    const sources=[...new Set([...primaryImgs,portrait,...blockedImgs].filter(Boolean))];
+    const sources=[...new Set([localPortrait(m.name),...rawImgs,portrait].filter(u=>u&&!/(^|\.)gerniverse\.app$/i.test(new URL(u,location.href).hostname)))];
     const fallbackTile=()=>element('span',(m.name||'?').trim().charAt(0),'drop-ph');
     if(sources.length){
      let idx=0;

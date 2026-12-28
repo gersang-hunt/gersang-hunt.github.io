@@ -41174,11 +41174,14 @@ function rateDropMonsters(key){
 function dropMonstersFor(key) {
  if (!monsterDropIndex.size) {
   for (const [name, rows] of Object.entries(monsterDrops.i)) {
+   // Prefer verified local formations. Keep archived locations and image fallback.
+   const sources=new Map(rateDropMonsters(usageKey(name)).map(r=>[monsterKey(r.name),r]));
    monsterDropIndex.set(usageKey(name), rows.map(([mi, ls]) => {
     const monster = monsterDrops.m[mi];
-    const cdn = monster[2] ? 'https://cdn.gerniverse.app/monster/' + monster[2] + '.webp?v=' + (monster[3] || 2) : null;
-    return {name: monster[0], location: ls.map(i => monsterDrops.d[i]).filter(Boolean).join(' · ') || null,
-     image: monster[1] || cdn, image2: monster[1] ? cdn : null, url: null};
+    const source=sources.get(monsterKey(monster[0]));
+    const locations=new Set([source?.location,...ls.map(i=>monsterDrops.d[i])].filter(Boolean));
+    return {name:source?.name||monster[0],location:[...locations].join(' · ')||null,
+     image: monster[1] || null, image2: null, url: null};
    }));
   }
  }
@@ -41299,10 +41302,11 @@ function craftKey(name) {
 }
 const craftKeyVariants = key => key.indexOf('(雷)') >= 0 ? [key, key.replace(/\(雷\)/g, '(雷)')]
  : key.indexOf('(雷)') >= 0 ? [key, key.replace(/\(雷\)/g, '(雷)')] : [key];
-const craftRecipeIndex = new Map();
+const craftRecipeIndex = new Map(), productByRecipe = new WeakMap();
 const craftReverseIndex = new Map();
 if (typeof craftRecipes !== 'undefined') {
  for (const [productName, recipe] of Object.entries(craftRecipes)) {
+  productByRecipe.set(recipe,productName);
   for (const variant of craftKeyVariants(craftKey(productName))) {
    if (!craftRecipeIndex.has(variant)) craftRecipeIndex.set(variant, recipe);
   }
@@ -41324,7 +41328,14 @@ function craftRecipeFor(name) {
  if (!name) return null;
  for (const key of craftKeyVariants(craftKey(name))) {
   const recipe = craftRecipeIndex.get(key);
-  if (recipe) return recipe;
+  if (recipe) {
+   const checked=window.clientTables?.recipes?.[productByRecipe.get(recipe)];
+   if(checked&&recipe.materials.length===checked.mats.length&&
+      recipe.materials.every(m=>checked.mats.some(([n,q])=>usageKey(n)===usageKey(m.name)&&q===m.qty))){
+    return {...recipe,clientChecked:true,materials:recipe.materials.map(m=>({...m,qty:checked.mats.find(([n])=>usageKey(n)===usageKey(m.name))[1]}))};
+   }
+   return recipe;
+  }
  }
  return null;
 }

@@ -2,7 +2,16 @@ const groundFinders = new Map();
 // V0.59: 검색 결과 몬스터 이름 옆 초상화(거타 몬스터 도감 이미지, monster-images.js).
 // 같은 이름이라도 속성별로 그림이 다른 몬스터(원한신·탄투라카 등)는 '이름|속성'(예: 원한신|수) 키를 먼저 찾는다.
 const PORTRAIT_EL_TAGS={풍:'(風)',화:'(火)',수:'(水)',뇌:'(雷)',토:'(土)',무:'(武)'};
+function localPortrait(name,element){
+ const source=window.clientTables;
+ if(!source||!name)return null;
+ const n=canon(name),tag=PORTRAIT_EL_TAGS[element];
+ const id=(tag?source.frames[n+tag]:null)??source.frames[n]??(!tag?source.unique[n]:null);
+ return id==null?null:'assets/portraits/'+id+'.png';
+}
 function monsterPortrait(name,element){
+ const local=localPortrait(name,element);
+ if(local)return local;
  if(typeof monsterImages==='undefined'||!monsterImages||!name)return null;
  const key=canon(name);
  if(element){const byElement=monsterImages.get(key+'|'+element);if(byElement)return byElement;}
