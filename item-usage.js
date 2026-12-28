@@ -96,6 +96,42 @@
  }
 
 
+ // Merge only corroborating records. Keep separate exchanges, batch sizes and upgrade paths.
+ function combineUses(rows){
+  const kings={항삼세명왕:'火',대위덕명왕:'風',금강야차명왕:'水',군다리명왕:'雷'};
+  const skip=new Set();
+  for(const extra of rows){
+   if(extra.qty==null)continue;
+   const name=extra.name.normalize('NFKC');
+   const king=name.match(/^명왕 각성 · (.+명왕)\(([火風水雷])\) 각성$/);
+   const common=name==='명왕 각성 · 4명왕 공통 재료';
+   let targets=[];
+   if(extra.kind==='mercenary'&&king&&kings[king[1]]===king[2])targets=['각성 '+king[1]];
+   else if(extra.kind==='mercenary'&&common)targets=Object.keys(kings).map(n=>'각성 '+n);
+   else if(extra.kind==='craft'&&extra.target&&/^(?:명왕 각성|인연|각성\/전직\/레벨확장|진법\/진형) · .+ (?:통합)?제작$/.test(name)){
+    const label=name.split(' · ')[1].replace(/ (?:통합)?제작$/,'');
+    if(canon(label)!==canon(extra.target))continue;
+    targets=[extra.target];
+   }else continue;
+   const hits=targets.map(n=>rows.filter(r=>r!==extra&&r.kind===extra.kind&&r.qty===extra.qty&&
+    canon(r.name)===canon(n)&&(!r.target||canon(r.target)===canon(n))&&
+    (!extra.targetId||!r.targetId||r.targetId===extra.targetId)&&
+    (r.inheritedFrom||'')===(extra.inheritedFrom||'')));
+   if(!hits.every(set=>set.length===1))continue;
+   for(const [row] of hits){
+    const note=extra.detail?.replace(/카탈로그 가격표 표기는 뇌 속성만 雷 사용\./g,'').replace(/\(1차 행\)/g,'').replace(/1차 미검증 행\(수량 미확인\)을 이 행으로 대체\./g,'').trim();
+    if(king){
+     const condition=note?.split('. ')[0];
+     row.detail=[row.detail,condition].filter(Boolean).join(' · ');
+     row.moreInfo=note?.slice((condition?.length||0)+2).trim();
+    }else if(note&&!common&&!/^명왕 각성 · 여명의 유물/.test(name)&&!row.detail?.includes(note))row.moreInfo=note;
+    if(extra.targetId)row.targetId=extra.targetId;
+    row.sources=[...new Set([...(row.sources||[]),row.source,extra.source].filter(Boolean))];
+   }
+   skip.add(extra);
+  }
+  return rows.filter(r=>!skip.has(r));
+ }
  function prepareUses(data,entry){
   const labels={use:'직접 사용',craft_material:'제작에 필요한 재료',reward:'보상',drop:'드랍 정보'};
   const rows=data.rows.map(r=>{
@@ -115,7 +151,7 @@
    }else rows.push({kind:'craft',name:product.name,target:product.name,targetId,qty,detail:['설치 자료',extra].filter(Boolean).join(' · ')});
   }
   addSocketUses(rows,entry,db);
-  return {...data,rows};
+  return {...data,rows:combineUses(rows)};
  }
 
 
@@ -176,7 +212,13 @@
    if(row.qty!=null || !['other','system'].includes(row.kind))info.append(element('span',row.qty==null?'필요 수량 미확인':currency.format(row.qty)+'개 필요','use-qty'));
    if(row.preview)info.append(element('small',row.preview,'result-effect'));
    if(row.detail)info.append(element('small',row.detail));
-   if(row.source)info.append(link('출처',row.source));
+   if(row.moreInfo||row.sources?.length>1){
+    const details=element('details');
+    details.append(element('summary',row.moreInfo?'상세 · 출처':'출처 '+row.sources.length+'곳'));
+    if(row.moreInfo)details.append(element('small',row.moreInfo));
+    for(const [i,url] of row.sources.entries())details.append(link('출처 '+(i+1),url),document.createTextNode(' '));
+    info.append(details);
+   }else if(row.source||row.sources?.length)info.append(link('출처',row.source||row.sources[0]));
    li.append(info);return li;
  }
  function groupUses(rows){
