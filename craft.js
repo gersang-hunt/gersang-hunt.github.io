@@ -105,7 +105,7 @@
       if (!name) continue;
       const key = typeof canon === 'function' ? canon(name) : name;
       if (liveAsked.get(key)>Date.now() || !liveEligible(name)) continue;
-      liveAsked.set(key,Date.now()+3600000);
+      liveAsked.set(key,Date.now()+21600000);
       liveQueue.push(name);
       queued = true;
     }
@@ -127,7 +127,7 @@
         if (quote?.until) {liveQueue=[];liveAsked.clear();break;}
         if (quote && !quote.error && quote.amount > 0) {
           const at = Date.parse(quote.asOf || quote.at) || Date.now();
-          liveAsked.set(canon(name),at+3600000);
+          liveAsked.set(canon(name),at+21600000);
           if (typeof rememberLivePrices === 'function') {
             rememberLivePrices([{ name, market: quote.amount == null ? null : Number(quote.amount) }], at);
           }

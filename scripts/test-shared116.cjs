@@ -20,7 +20,7 @@ function boot(){
  await run(group);await run(group);
  assert.equal((await run('A',true)).amount,99);assert.equal((await run('B',true)).amount,100);assert.equal(counter,2);
  await run('empty');await run('empty',true);assert.equal(counter,3);
- now+=3600000;run=boot();await run('A');assert.equal(counter,4);
+ now+=3600000;run=boot();await run('A');assert.equal(counter,3);now+=5*3600000;await run('A');assert.equal(counter,4);
  deny=true;let q=await run('blocked',true);assert.equal(q.until-now,21600000);
  run=boot();now=q.until-1;assert((await run('new')).until);assert.equal(counter,5);
  now++;deny=false;await run('new');assert.equal(counter,6);

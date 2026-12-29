@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "거상 사냥 수첩 · 통합 시세",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArDf6M+gMYJ2+/vCMBNpqk8GWG8Mis09wvDvMyHaCUZPLtLNzmm+pBIlGeqkDz126QhmgG8mt+nix7Ah/2ogYCP8tAAK2jkKJgUvJ9CcWTEH5cTV6TzaBrKc3a8G0Kdmkapm9uj3xoIBdK2q1pQCYXTD8cYY10a1naCFSIG61mOYor9yP63xjcnImBYHSgyYbgxq+OPFjYspRGrR9A3YdBIEwcTO2l78aK1TuRqR12IVtGxQ7hNuWR9NDsyM7o8Z/SxLPfbLjK+kY9pCFbkaclmO1zfmBkZGSqtRgEODsNjLiDsWjFpD/FGL+lgSF9QQYazBR7WJV2DL2XiD8GEatDwIDAQAB",
   "host_permissions": [
     "https://geota.co.kr/*",

@@ -4,7 +4,7 @@ try{if(share116)share116.checked=localStorage.getItem('shared116')==='1';}catch{
 window.unified116=()=>share116?.checked&&document.documentElement.dataset.jujakUnified==='hhdpmfbinmgjekkeoppdhdhafiiemmgf'?document.documentElement.dataset.jujakUnified:null;
 share116?.addEventListener('change',()=>{
  try{localStorage.setItem('shared116',share116.checked?'1':'0');}catch{}
- $('priceStatus').textContent=!share116.checked?'웹 자동 조회 꺼짐':window.unified116()?'통합 시세 연결 · 1시간 공유':'통합 확장을 등록하고 새로고침하세요.';
+ $('priceStatus').textContent=!share116.checked?'웹 자동 조회 꺼짐':window.unified116()?'통합 시세 연결 · 6시간 공유':'통합 확장을 등록하고 새로고침하세요.';
 });
 // V0.59: 검색 결과 몬스터 이름 옆 초상화(거타 몬스터 도감 이미지, monster-images.js).
 // 같은 이름이라도 속성별로 그림이 다른 몬스터(원한신·탄투라카 등)는 '이름|속성'(예: 원한신|수) 키를 먼저 찾는다.
@@ -207,7 +207,7 @@ async function loadGroup(id,name,view='hunt'){
  }catch(error){if(sequence===field.sequence)field.status.textContent=error.message;}
 }
 
-if(window.unified116?.())$('priceStatus').textContent='통합 시세 연결 · 품목별 1시간 공유 · 403 발생 시 6시간 중단';
+if(window.unified116?.())$('priceStatus').textContent='통합 시세 연결 · 품목별 6시간 공유 · 403 발생 시 6시간 중단';
 else $('priceStatus').textContent='확장 프로그램이 없어도 사이트에 저장된 최신 주작 시세로 계산합니다. PC에서 사냥터·도감 모두 실시간으로 조회하려면 아래 순서로 연결하세요.';
 
 // Older caches stored prices and drop evidence together. Keep quotes while

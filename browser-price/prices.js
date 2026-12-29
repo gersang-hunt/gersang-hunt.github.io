@@ -71,14 +71,14 @@ async function shared(m,internal){
  const now=Date.now(), rows=state.rows;
  state.until=Math.max(state.until,stopUntil);
  const save=()=>chrome.storage.local.set({[STORE]:state});
- for(const [k,row] of Object.entries(rows))if(!(row.t<=now&&row.t>now-HOUR))delete rows[k];
+ for(const [k,row] of Object.entries(rows))if(!(row.t<=now&&row.t>now-6*HOUR))delete rows[k];
  if(internal&&m.type==='hello'){
   if(m.until>now&&m.until<=now+6*HOUR)state.until=Math.max(state.until,m.until);
   for(const r of m.seed||[]){
-   if(!valid(r.name)||!(r.t<=now&&r.t>now-HOUR)||!(okPrice(r.amount)||r.amount===0))continue;
+   if(!valid(r.name)||!(r.t<=now&&r.t>now-6*HOUR)||!(okPrice(r.amount)||r.amount===0))continue;
    if((rows[key(r.name)]?.t||0)<r.t)rows[key(r.name)]={t:r.t,amount:r.amount||null};
   }
-  await save();return {version:116,until:state.until};
+  await save();return {version:117,until:state.until};
  }
  if(!valid(m.name))throw Error('품목명 확인 필요');
  const group=m.type==='price';
