@@ -1,10 +1,32 @@
 {
- "manifest_version": 3,
- "name": "거상 주작 시세 연결",
- "version": "1.0.2",
- "description": "주작 사냥터 계산기에서 선택한 몬스터와 전체 품목 도감의 품목별 거타 공개 단가를 조회합니다.",
- "background": {"service_worker":"prices.js"},
- "host_permissions": ["https://geota.co.kr/*"],
- "externally_connectable":{"matches":["https://gersang-hunt.github.io/*","https://geosang-jujak-hunt.paperyiguana32.chatgpt.site/*"]},
- "content_scripts":[{"matches":["https://gersang-hunt.github.io/*","https://geosang-jujak-hunt.paperyiguana32.chatgpt.site/*"],"js":["connect.js"],"run_at":"document_start"}]
+  "manifest_version": 3,
+  "name": "거상 사냥 수첩 · 통합 시세",
+  "version": "2.0.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArDf6M+gMYJ2+/vCMBNpqk8GWG8Mis09wvDvMyHaCUZPLtLNzmm+pBIlGeqkDz126QhmgG8mt+nix7Ah/2ogYCP8tAAK2jkKJgUvJ9CcWTEH5cTV6TzaBrKc3a8G0Kdmkapm9uj3xoIBdK2q1pQCYXTD8cYY10a1naCFSIG61mOYor9yP63xjcnImBYHSgyYbgxq+OPFjYspRGrR9A3YdBIEwcTO2l78aK1TuRqR12IVtGxQ7hNuWR9NDsyM7o8Z/SxLPfbLjK+kY9pCFbkaclmO1zfmBkZGSqtRgEODsNjLiDsWjFpD/FGL+lgSF9QQYazBR7WJV2DL2XiD8GEatDwIDAQAB",
+  "host_permissions": [
+    "https://geota.co.kr/*",
+    "http://127.0.0.1/*"
+  ],
+  "permissions": [
+    "storage"
+  ],
+  "background": {
+    "service_worker": "prices.js"
+  },
+  "externally_connectable": {
+    "matches": [
+      "https://gersang-hunt.github.io/*"
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gersang-hunt.github.io/*"
+      ],
+      "js": [
+        "connect.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
 }

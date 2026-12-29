@@ -792,14 +792,14 @@
   if(row.isMonster)$('usagePrices').hidden=true;
   else paintPrices(row,fromCatalog,null);
   // V0.60: 도감에서 연 품목은 확장 프로그램(jujak-prices 1.0.2+)에 거타 육의전 최저가를 바로 요청한다.
-  const ext=document.documentElement.dataset.jujakPrices;
+  const ext=window.unified116?.();
   const quotePromise=fromCatalog && !row.isMonster && ext && window.chrome?.runtime?.sendMessage
    ? chrome.runtime.sendMessage(ext,{type:'item-price',name:row.name}).catch(e=>({error:e?.message||String(e)}))
    : null;
   const fromQuote=quote=>!quote || quote.error || quote.amount===undefined ? null : {...quote,amount:quote.amount==null?null:Number(quote.amount),asOf:quote.asOf||quote.at,source:quote.source||'내 브라우저에서 거타 조회'};
   const applyQuote=(data,quote)=>{
    const listing=fromQuote(quote);
-   if(!listing)return;
+   if(!listing||!(listing.amount>0))return;
    // 도감에서 확인한 최신 시세를 도감·제작 계산기·사냥터가 함께 쓰도록 기억한다.
    if(typeof rememberLivePrices==='function')rememberLivePrices([{name:row.name,market:listing.amount}],Date.parse(listing.asOf)||Date.now());
    paintPrices(row,fromCatalog,{...(data?.prices||{}),listing});

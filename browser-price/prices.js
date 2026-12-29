@@ -1,4 +1,3 @@
-const ALLOWED_ORIGINS=new Set(['https://gersang-hunt.github.io','https://geosang-jujak-hunt.paperyiguana32.chatgpt.site']);
 const BROWSER_SOURCE='내 브라우저에서 거타 조회';
 const canonItem=s=>String(s||'').normalize('NFKC').replace(/[\s_]/g,'');
 
@@ -60,16 +59,72 @@ async function itemPrice(msg){
   quantity:rows.reduce((sum,x)=>sum+(Number(x.totalQuantity)||0),0),asOf:at,at,source:BROWSER_SOURCE};
 }
 
-chrome.runtime.onMessageExternal.addListener((msg,sender,reply)=>{
- if(!ALLOWED_ORIGINS.has(sender.origin))return;
- if(msg?.type==='price'){
-  if(!Number.isSafeInteger(msg.id) || msg.id<=0 || typeof msg.name!=='string' || msg.name.length>150)return;
-  groupPrice(msg).then(reply,error=>reply({error:error.message}));
-  return true;
+
+// Unified desktop + board. Only this worker writes to the profile store.
+const HOUR=3600000, STORE='jujak116';
+const valid=n=>typeof n==='string'&&n.trim().length>0&&n.length<=150;
+const key=n=>'i:'+canonItem(n);
+const okPrice=n=>Number.isSafeInteger(n)&&n>0&&n<=1e12;
+let queue=Promise.resolve(),stopUntil=0,nextRequest=0;
+async function shared(m,internal){
+ const state=(await chrome.storage.local.get(STORE))[STORE]||{until:0,rows:{}};
+ const now=Date.now(), rows=state.rows;
+ state.until=Math.max(state.until,stopUntil);
+ const save=()=>chrome.storage.local.set({[STORE]:state});
+ for(const [k,row] of Object.entries(rows))if(!(row.t<=now&&row.t>now-HOUR))delete rows[k];
+ if(internal&&m.type==='hello'){
+  if(m.until>now&&m.until<=now+6*HOUR)state.until=Math.max(state.until,m.until);
+  for(const r of m.seed||[]){
+   if(!valid(r.name)||!(r.t<=now&&r.t>now-HOUR)||!(okPrice(r.amount)||r.amount===0))continue;
+   if((rows[key(r.name)]?.t||0)<r.t)rows[key(r.name)]={t:r.t,amount:r.amount||null};
+  }
+  await save();return {version:116,until:state.until};
  }
- if(msg?.type==='item-price'){
-  if(typeof msg.name!=='string' || !msg.name.trim() || msg.name.length>150)return;
-  itemPrice(msg).then(reply,error=>reply({error:error.message}));
-  return true;
+ if(!valid(m.name))throw Error('품목명 확인 필요');
+ const group=m.type==='price';
+ if(group?!(Number.isSafeInteger(m.id)&&m.id>0&&Array.isArray(m.names)&&m.names.length<=500):m.type!=='item-price')throw Error('요청 형식 오류');
+ const groupKey='g:'+m.id+':'+canonItem(m.name);
+ const names=group?m.names.filter(valid):[m.name];
+ const blocked=()=>({error:'403 · '+new Date(state.until).toLocaleString('ko-KR')+'까지 자동 조회 중단',until:state.until});
+ let error='',cached=true;
+ if((!group||!rows[groupKey])&&names.some(n=>!rows[key(n)])&&state.until<=now){
+  cached=false;
+  if(nextRequest>Date.now())await new Promise(r=>setTimeout(r,nextRequest-Date.now()));
+  nextRequest=Date.now()+3000;
+  try{
+   const answer=await (group?groupPrice(m):itemPrice(m));
+   const t=Date.parse(answer.at);
+   if(group){
+    rows[groupKey]={t};
+    const allowed=new Set(names.map(key));
+    for(const it of answer.items){
+     const k=key(it.name);
+     if(allowed.has(k)&&!rows[k]&&okPrice(it.market))rows[k]={amount:it.market,t};
+    }
+   }else if(okPrice(answer.amount)||answer.amount===null)rows[key(m.name)]={amount:answer.amount,t};
+  }catch(e){
+   if(/HTTP 403/.test(e.message))state.until=stopUntil=Date.now()+6*HOUR;
+   else error='시세 확인 실패';
+  }
+  await save();
  }
+ const pause=state.until>Date.now()?blocked():{};
+ if(group){
+  const items=names.filter(n=>rows[key(n)]?.amount).map(name=>({name,market:rows[key(name)].amount,at:new Date(rows[key(name)].t).toISOString()}));
+  return {items,at:items.map(x=>x.at).sort().pop(),cached,error,...pause};
+ }
+ const row=rows[key(m.name)];
+ if(!row)return pause.until?pause:{error:error||'시세 미확인'};
+ return {name:m.name,amount:row.amount,at:new Date(row.t).toISOString(),source:cached?'통합 캐시':BROWSER_SOURCE,cached};
+}
+function dispatch(m,internal,reply){
+ const job=queue.then(()=>shared(m,internal));
+ queue=job.catch(()=>{});
+ job.then(reply,()=>reply({error:'통합 시세 저장소 확인 필요'}));return true;
+}
+chrome.runtime.onMessage.addListener((m,s,reply)=>{
+ if(s.id===chrome.runtime.id&&s.url?.split('#')[0]===chrome.runtime.getURL('end112.html'))return dispatch(m,true,reply);
+});
+chrome.runtime.onMessageExternal.addListener((m,s,reply)=>{
+ if(s.origin==='https://gersang-hunt.github.io')return dispatch(m,false,reply);
 });

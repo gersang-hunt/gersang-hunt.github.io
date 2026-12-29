@@ -21,9 +21,9 @@ function integrate(g){
   if(id==null){id=DATA.items.length;ids.set(k,id);DATA.items.push([it.name,null,null,'']);}
   const item=DATA.items[id];
   if(it.image)icons.set(id,it.image);
-  if(!g.source || (['saved','browser','snapshot'].includes(g.source) && !(livePrices.get(id)>Date.parse(g.at)))){
+  if(!g.source || (['saved','browser','snapshot'].includes(g.source) && !(livePrices.get(id)>(it.quoteAt||Date.parse(g.at))))){
    if(it.shop!=null||g.source==='snapshot'&&it.rawShop===null)item[1]=it.shop;
-   item[2]=it.market;livePrices.set(id,Date.parse(g.at));
+   if(it.market!=null)item[2]=it.market;livePrices.set(id,it.quoteAt||Date.parse(g.at));
    if(it.rawShop!=null)rawPrices.set(id,[it.rawShop,it.bonus]);
   }
   if(it.unavailable||/거래불가|계정귀속|\(거불\)/.test(it.name))item[3]='x';

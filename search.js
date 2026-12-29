@@ -1,4 +1,11 @@
 const groundFinders = new Map();
+const share116=document.getElementById('share116');
+try{if(share116)share116.checked=localStorage.getItem('shared116')==='1';}catch{}
+window.unified116=()=>share116?.checked&&document.documentElement.dataset.jujakUnified==='hhdpmfbinmgjekkeoppdhdhafiiemmgf'?document.documentElement.dataset.jujakUnified:null;
+share116?.addEventListener('change',()=>{
+ try{localStorage.setItem('shared116',share116.checked?'1':'0');}catch{}
+ $('priceStatus').textContent=!share116.checked?'웹 자동 조회 꺼짐':window.unified116()?'통합 시세 연결 · 1시간 공유':'통합 확장을 등록하고 새로고침하세요.';
+});
 // V0.59: 검색 결과 몬스터 이름 옆 초상화(거타 몬스터 도감 이미지, monster-images.js).
 // 같은 이름이라도 속성별로 그림이 다른 몬스터(원한신·탄투라카 등)는 '이름|속성'(예: 원한신|수) 키를 먼저 찾는다.
 const PORTRAIT_EL_TAGS={풍:'(風)',화:'(火)',수:'(水)',뇌:'(雷)',토:'(土)',무:'(武)'};
@@ -6,7 +13,7 @@ function localPortrait(name,element){
  const source=window.clientTables;
  if(!source||!name)return null;
  const n=canon(name),tag=PORTRAIT_EL_TAGS[element];
- const id=(tag?source.frames[n+tag]:null)??source.frames[n]??(!tag?source.unique[n]:null);
+ const id=(tag?source.frames[n+tag]:null)??source.frames[n]??window.variantFrames116?.[n]??(!tag?source.unique[n]:null);
  return id==null?null:'assets/portraits/'+id+'.png';
 }
 function monsterPortrait(name,element){
@@ -138,41 +145,39 @@ async function loadGroup(id,name,view='hunt'){
  clearTimeout(field.timer);
  field.status.textContent='편성·드랍·주작 시세 조회 중…';
  try{
-  const ext=document.documentElement.dataset.jujakPrices;
+  const ext=window.unified116?.();
   const targetRaw=name||imported.find(x=>x.id===id)?.name;
   // V0.57: 편성 이름에 붙은 속성 꼬리표(火/水/風/雷…)는 화면 표기용이다. 거타 편성 이름에는 없으므로
   // PC 확장 프로그램(jujak-prices)에는 원래 이름으로 조회를 요청한다.
   const targetName=targetRaw&&String(targetRaw).replace(/\([風火水雷土木豊武]\)$/,'');
-  const direct=ext && targetName && window.chrome?.runtime?.sendMessage
-   ? chrome.runtime.sendMessage(ext,{type:'price',id,name:targetName}).catch(e=>({error:e.message})) : null;
   const resp=await fetch('/api/group?id='+encodeURIComponent(id),{cache:'no-store'});let g=await resp.json();if(sequence!==field.sequence)return;
   if(!resp.ok)throw Error(g.error);
   const previous=imported.find(x=>x.id===id);
   g=withSavedPrices(g,previous);
-  const quote=await direct;
+  const names=g.items.filter(it=>!it.unavailable&&!/거래불가|계정귀속|\(거불\)/.test(it.name)).map(it=>it.name);
+  const quote=ext&&targetName&&window.chrome?.runtime?.sendMessage
+   ? await chrome.runtime.sendMessage(ext,{type:'price',id,name:targetName,names}).catch(e=>({error:e.message})):null;
   if(sequence!==field.sequence)return;
-  if(quote?.items?.length){
-   const prices=new Map(quote.items.map(item=>[canon(item.name),item]));
-   g={...g,source:'browser',at:quote.at,items:g.items.map(item=>{
-    const k=canon(item.name),q=prices.get(k);
-    if(!q)return {...item,rawShop:null,shop:null,market:null};
-    prices.delete(k);
-    return {...item,...q,shop:q.rawShop==null?null:q.bonus?Math.floor(q.rawShop*1.3):q.rawShop};
-   })};
-   for(const q of prices.values())g.items.push({...q,shop:q.rawShop==null?null:q.bonus?Math.floor(q.rawShop*1.3):q.rawShop,profile:[]});
-  }else if(priceSnapshot){
-   // 확장 프로그램이 없는 환경: 저장된 최신 시세 스냅숏을 적용한다.
+  if(priceSnapshot){
    g={...g,source:'snapshot',at:new Date(priceSnapshot.at).toISOString(),items:g.items.map(item=>{
-    const entry=snapshotPrices.get(canon(item.name));
+    const k=canon(item.name),entry=snapshotPrices.get(k);
     if(!entry)return item;
     const shop=snapshotShop(entry);
-    return {...item,rawShop:entry[0],bonus:!!entry[1],shop,market:entry[2]??null};
+    return {...item,...(shop!=null?{rawShop:entry[0],bonus:!!entry[1],shop}:{}),market:entry[2]??item.market,quoteAt:quoteTimes.get(k)||priceSnapshot.at};
+   })};
+  }
+  if(quote?.items?.length){
+   const prices=new Map(quote.items.map(q=>[canon(q.name),q]));
+   g={...g,source:'browser',at:quote.at,items:g.items.map(item=>{
+    const q=prices.get(canon(item.name)),stamp=Date.parse(q?.at);
+    if(!q||!(q.market>0)||!stamp||stamp<(item.quoteAt||0))return item;
+    return {...item,market:q.market,quoteAt:stamp};
    })};
   }
   const label=integrate(g),row=DATA.places.find(p=>p[0]===label);
   // V0.60: 확장 프로그램이 가져온 최신 시세를 스냅숏·도감·제작 계산기에도 함께 반영한다.
   if(quote?.items?.length && typeof rememberLivePrices==='function'){
-   rememberLivePrices(quote.items,Date.parse(quote.at)||Date.now());
+   for(const q of quote.items)rememberLivePrices([q],Date.parse(q.at));
   }
   places.set(label,{name:label,element:row[1],air:row[2],rows:row[3]});
   const i=imported.findIndex(x=>x.id===id);
@@ -191,7 +196,7 @@ async function loadGroup(id,name,view='hunt'){
   }
   field.input.value=g.name;
   field.results.replaceChildren();
-  field.status.textContent=g.items.length+'품목 · '+(g.source==='browser'?'내 브라우저에서 시세 조회':g.source==='snapshot'?'거타 시세 · 마지막 갱신 '+new Date(g.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST':g.source?'실시간 시세 연결 안 됨 · 저장 자료 사용':'거타 시세 조회 완료');
+  field.status.textContent=g.items.length+'품목 · '+(g.source==='browser'?(quote?.cached?'통합 캐시':'통합 조회')+' · '+new Date(g.at).toLocaleString('ko-KR'):g.source==='snapshot'?'거타 시세 · 마지막 갱신 '+new Date(g.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST':g.source?'실시간 시세 연결 안 됨 · 저장 자료 사용':'거타 시세 조회 완료');
   if(quote?.error)field.status.textContent+=' · PC 조회 실패 ('+quote.error+')';
   save();
   if(activeHuntView===initialView){
@@ -202,7 +207,7 @@ async function loadGroup(id,name,view='hunt'){
  }catch(error){if(sequence===field.sequence)field.status.textContent=error.message;}
 }
 
-if(document.documentElement.dataset.jujakPrices)$('priceStatus').textContent='연결됨 · 사냥터 검색과 전체 품목 도감에서 거타 시세를 바로 조회합니다.';
+if(window.unified116?.())$('priceStatus').textContent='통합 시세 연결 · 품목별 1시간 공유 · 403 발생 시 6시간 중단';
 else $('priceStatus').textContent='확장 프로그램이 없어도 사이트에 저장된 최신 주작 시세로 계산합니다. PC에서 사냥터·도감 모두 실시간으로 조회하려면 아래 순서로 연결하세요.';
 
 // Older caches stored prices and drop evidence together. Keep quotes while

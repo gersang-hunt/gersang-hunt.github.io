@@ -78,11 +78,11 @@
      레시피를 열면 지금 화면에 보이는 재료(하위 재료 포함)를 확장 프로그램에 하나씩 요청해
      받은 값을 rememberLivePrices 로 반영하고 합계·단가·배지를 다시 그린다.
      같은 품목은 세션에서 한 번만, 한 번에 하나씩 순서대로 요청한다. */
-  const liveAsked = new Set();
+  const liveAsked = new Map();
   let liveQueue = [], liveRunning = false, liveRenderTimer = 0;
 
   function liveExtension() {
-    const ext = document.documentElement.dataset.jujakPrices;
+    const ext = window.unified116?.();
     return ext && window.chrome?.runtime?.sendMessage ? ext : null;
   }
 
@@ -104,8 +104,8 @@
     for (const name of names) {
       if (!name) continue;
       const key = typeof canon === 'function' ? canon(name) : name;
-      if (liveAsked.has(key) || !liveEligible(name)) continue;
-      liveAsked.add(key);
+      if (liveAsked.get(key)>Date.now() || !liveEligible(name)) continue;
+      liveAsked.set(key,Date.now()+3600000);
       liveQueue.push(name);
       queued = true;
     }
@@ -119,12 +119,15 @@
     liveRunning = true;
     try {
       while (liveQueue.length) {
+        if (!liveExtension()) {liveQueue=[];liveAsked.clear();break;}
         const name = liveQueue.shift();
         let quote = null;
         try { quote = await chrome.runtime.sendMessage(ext, { type: 'item-price', name }); }
         catch { quote = null; }
-        if (quote && !quote.error && quote.amount !== undefined) {
+        if (quote?.until) {liveQueue=[];liveAsked.clear();break;}
+        if (quote && !quote.error && quote.amount > 0) {
           const at = Date.parse(quote.asOf || quote.at) || Date.now();
+          liveAsked.set(canon(name),at+3600000);
           if (typeof rememberLivePrices === 'function') {
             rememberLivePrices([{ name, market: quote.amount == null ? null : Number(quote.amount) }], at);
           }
