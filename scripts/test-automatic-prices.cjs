@@ -4,6 +4,8 @@ const read=f=>fs.readFileSync(f,'utf8');
 const DATA=eval(read('data.js')+';DATA'), snap=JSON.parse(read('prices-latest.json'));
 const window={},canon=n=>n.normalize('NFKC').replace(/[\s_]/g,''), edits={}, livePrices=new Map(), rawPrices=new Map(),catalogShop=new Map(), ids=new Map();
 const $=()=>({value:'1'}), app=read('app.js');
+const live=read('live.js');
+const modes=eval(live.slice(live.indexOf('const modes='),live.indexOf('modes.set(canon(n),m);')+'modes.set(canon(n),m);'.length)+';modes');
 const details=eval('('+app.slice(app.indexOf('function details('),app.indexOf('function showConditions(')).trim()+')');
 for(const n of Object.keys(snap.items))if(!DATA.items.some(([x])=>x===n))DATA.items.push([n,null,null,/거래불가|계정귀속|\(거불\)/.test(n)?'x':'']);
 DATA.items.forEach(([n],i)=>ids.set(canon(n),i));
@@ -17,8 +19,12 @@ for(const [n,[s,bonus,m]] of Object.entries(snap.items)){
  const i=ids.get(canon(n)),row=calc(i);
  if(DATA.items[i][0]!==n && canon(DATA.items[i][0])!==canon(n))throw Error(n);
  const sell=s==null?null:Math.floor(s*(bonus?1.3:1));
- assert.equal(row.income,row.unavailable?0:Math.max(sell||0,m||0),n);
+ assert.equal(row.income,row.unavailable?0:modes.get(canon(n))==="s"?(sell||0):Math.max(sell||0,m||0),n);
  checked++;
+}
+for(const n of ['사신의 조각(風)','사신의 조각(土)','서방칠사의 청동판','도사의 혁대','곡식 주머니']){
+ const j=ids.get(canon(n)); assert.equal(calc(j).applied,'s',n);
+ edits[j]={mode:'m',m:999999};assert.equal(calc(j).income,999999);delete edits[j];
 }
 const i=DATA.items.push(['신규 품목',100,110,''])-1;
 assert.equal(calc(i).income,110);assert.equal(calc(i,15).income,100);

@@ -94,8 +94,8 @@ function details(place, conditions) {
     const shop = Object.hasOwn(edit,'s') ? edit.s : raw && $('bonus').value==='0' ? raw[0] : baseShop ?? (raw ? Math.floor(raw[0]*(raw[1]?130:100)/100) : null);
     const auction = Object.hasOwn(edit,'m') ? edit.m : (livePrices.has(id)?baseMarket:baseMarket ?? estimate?.market ?? null);
     const market = edit.ignore ? null : auction;
-    // Automatic prices depend on quotes, independent of recipe coverage and old template choices.
-    const preset='a', ring=type==='r';
+    // Respect established shop presets unless the user selects another basis.
+    const preset=modes.get(canon(name))==='s'?'s':'a', ring=type==='r';
     const method=edit.mode||preset;
     const auctionWins = type!=='x' && market>0 && (shop==null || (premium===0 ? market>shop : market*100>=shop*(100+premium)));
     const priorQuote = !Object.hasOwn(edit,'m') && market>0 && typeof priceSnapshot!=='undefined' && priceSnapshot && (livePrices.get(id)??0)>0 && livePrices.get(id)<priceSnapshot.at;
