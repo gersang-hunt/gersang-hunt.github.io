@@ -94,15 +94,11 @@ function details(place, conditions) {
     const shop = Object.hasOwn(edit,'s') ? edit.s : raw && $('bonus').value==='0' ? raw[0] : baseShop ?? (raw ? Math.floor(raw[0]*(raw[1]?130:100)/100) : null);
     const auction = Object.hasOwn(edit,'m') ? edit.m : (livePrices.has(id)?baseMarket:baseMarket ?? estimate?.market ?? null);
     const market = edit.ignore ? null : auction;
-    const preset = DATA.defaults[name] || (place.rankPrices && modes.get(canon(name))) || previousLabels[fixed] || 'a';
-    // 정적 목록(drop-sources.js)이 뒤처지거나 해외 참고만 포함된 경우 실제 국내 사용처 자료로 다시 판정한다(V0.65).
-    const hasUse = window.__gersangHasDomesticUse
-      ? (window.__gersangHasDomesticUse(name) || extraUses.has(useKey(name)))
-      : confirmedUseKeys.has(useKey(name));
-    const zeroUses = !hasUse;
-    const ring = type==='r';
-    const method = edit.mode || (zeroUses && !ring && shop!=null ? 's' : preset);
-    const auctionWins = !zeroUses && market!=null && (shop==null || (premium===0 ? market>shop : market*100>=shop*(100+premium)));
+    // Automatic prices depend on quotes, independent of recipe coverage and old template choices.
+    const preset='a', ring=type==='r';
+    const method=edit.mode||preset;
+    const auctionWins = type!=='x' && market>0 && (shop==null || (premium===0 ? market>shop : market*100>=shop*(100+premium)));
+    const priorQuote = !Object.hasOwn(edit,'m') && market>0 && typeof priceSnapshot!=='undefined' && priceSnapshot && (livePrices.get(id)??0)>0 && livePrices.get(id)<priceSnapshot.at;
     const applied = method==='a' ? (auctionWins ? 'm':'s') : method;
     const price = applied==='u' ? edit.u : applied==='m' ? market : applied==='w' ? (edit.w ?? shop) : shop;
     const high = ring || (market!=null && market>=1e7);
@@ -123,7 +119,7 @@ function details(place, conditions) {
     const income = unavailable || price==null ? 0 : quantity*price;
     // V0.57: '(솔로사냥)' 표기는 같은 품목의 솔로사냥 확률 행이다(profile[3]=1).
     const soloOdds = profile.some(entry => entry[3] === 1);
-    return {id,name,profile,rolls,packTrials,monsterNames,shop,auction,unknown,exactQuantity,shopDefault:zeroUses && !edit.mode && !ring && applied==='s',preset,edit,applied,price,ring,high,quantity,log,income,unavailable,soloOdds};
+    return {id,name,profile,rolls,packTrials,monsterNames,shop,auction,unknown,exactQuantity,priorQuote,preset,edit,applied,price,ring,high,quantity,log,income,unavailable,soloOdds};
   });
   const totals = {total:0,regular:0,highLog:0,ringLog:0,pending:0,s:0,m:0,w:0,u:0};
   for(const row of rows) {
@@ -276,7 +272,7 @@ function showDropRows(result,c,rebuild) {
     applied.className='applied '+row.applied;
     applied.textContent=row.unavailable?'거래불가':row.price==null?'보류':currency.format(row.price);
     tr.querySelector('.income').textContent=c.invalid||row.unavailable?'—':row.unknown?'미산정':row.price==null?'보류':money(row.income);
-    tr.querySelector('.type').textContent=[row.ring?'레어 반지':row.high?'고가':row.unavailable?'거래불가':'',row.shopDefault&&!row.unavailable?'국내 사용처 0건 · 기본 상재':'',row.soloOdds?(row.profile.some(p=>!p[3])?'솔로사냥 · 조건 미표기 혼재':'솔로사냥 확률'):''].filter(Boolean).join(' · ');
+    tr.querySelector('.type').textContent=[row.ring?'레어 반지':row.high?'고가':row.unavailable?'거래불가':'',!row.unavailable&&!row.edit.ignore&&!(row.auction>0)?'육의전 시세 미확인':row.priorQuote?'이전 시세':'',row.soloOdds?(row.profile.some(p=>!p[3])?'솔로사냥 · 조건 미표기 혼재':'솔로사냥 확률'):''].filter(Boolean).join(' · ');
     const odds=tr.querySelector('.dropOdds');
     odds.textContent=row.high && !c.invalid && row.quantity>0 ? percentage(-Math.expm1(row.log))+' · 평균 '+quantities.format(c.hours/row.exactQuantity)+'시간/개' : '';
     tr.classList.toggle('high',row.high);

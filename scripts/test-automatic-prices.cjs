@@ -1,0 +1,31 @@
+// Run from board root: node scripts/test-automatic-prices.cjs
+const fs=require('node:fs'), assert=require('node:assert/strict');
+const read=f=>fs.readFileSync(f,'utf8');
+const DATA=eval(read('data.js')+';DATA'), snap=JSON.parse(read('prices-latest.json'));
+const window={},canon=n=>n.normalize('NFKC').replace(/[\s_]/g,''), edits={}, livePrices=new Map(), rawPrices=new Map(),catalogShop=new Map(), ids=new Map();
+const $=()=>({value:'1'}), app=read('app.js');
+const details=eval('('+app.slice(app.indexOf('function details('),app.indexOf('function showConditions(')).trim()+')');
+for(const n of Object.keys(snap.items))if(!DATA.items.some(([x])=>x===n))DATA.items.push([n,null,null,/거래불가|계정귀속|\(거불\)/.test(n)?'x':'']);
+DATA.items.forEach(([n],i)=>ids.set(canon(n),i));
+const {applySnapshot,getQuote}=eval(read('snapshot.js').split('(async()=>')[0]+';({applySnapshot,getQuote:()=>priceSnapshot})');
+assert(applySnapshot(snap)>0);const priceSnapshot=getQuote();
+function calc(i,premium=0){
+ return details({name:'test',formation:[['mob',1]],rows:[[i,[[100000,1]],'상재']]},{mode:'cycle',hours:1,premium,perHour:1,packsPerFight:1,exact:true}).rows[0];
+}
+let checked=0;
+for(const [n,[s,bonus,m]] of Object.entries(snap.items)){
+ const i=ids.get(canon(n)),row=calc(i);
+ if(DATA.items[i][0]!==n && canon(DATA.items[i][0])!==canon(n))throw Error(n);
+ const sell=s==null?null:Math.floor(s*(bonus?1.3:1));
+ assert.equal(row.income,row.unavailable?0:Math.max(sell||0,m||0),n);
+ checked++;
+}
+const i=DATA.items.push(['신규 품목',100,110,''])-1;
+assert.equal(calc(i).income,110);assert.equal(calc(i,15).income,100);
+edits[i]={mode:'s'};assert.equal(calc(i).income,100);
+edits[i]={mode:'u',u:7};assert.equal(calc(i).income,7);
+edits[i]={mode:'m',m:50};assert.equal(calc(i).income,50);
+edits[i]={ignore:true};assert.equal(calc(i).income,100);
+assert.equal(applySnapshot({...snap,server:{id:1,name:'백호'}}),0);
+console.log('Checked',checked,'quotes, premium, overrides, ignore, server');
+
