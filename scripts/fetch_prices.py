@@ -85,6 +85,7 @@ class AccessStopped(Exception):
 _stopped = threading.Event()
 _pace = threading.Lock()
 _reason = ''
+_request_clock = {'last': 0.0}
 
 
 def check_access():
@@ -105,7 +106,12 @@ def fetch(url: str, headers: dict, timeout: int = 45, retries: int = 2) -> str:
     global _reason
     last = None
     for attempt in range(retries + 1):
-        check_access()
+        # Single minimum interval across categories, workers and retries.
+        with _pace:
+            check_access()
+            _stopped.wait(max(0, _request_clock['last'] + .4 - time.monotonic()))
+            check_access()
+            _request_clock['last'] = time.monotonic()
         try:
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=timeout) as res:
@@ -276,7 +282,13 @@ def page_signature(rows: list[dict]) -> str | None:
     if not rows:
         return None
     stamps = Counter(str(row.get("createdAt") or "")[:19] for row in rows)
-    return stamps.most_common(1)[0][0]
+    if len(stamps) != 1:
+        return None
+    stamp = next(iter(stamps))
+    try:
+        return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S").isoformat()
+    except ValueError:
+        return None
 
 
 def fetch_market_listings(category: str, name_field: str, log,
@@ -320,19 +332,18 @@ def fetch_market_listings(category: str, name_field: str, log,
     for round_index in range(4):
         fetch_pages([p for p in range(2, total_pages + 1) if p not in pages])
         latest = fetch_one(1)
-        if latest:
-            pages[1] = latest
-            total_pages = int(latest.get("totalPages") or 0)
-            for page in [p for p in pages if p > max(total_pages, 1)]:
-                pages.pop(page, None)
+        if not latest:
+            return {}, {}, {"category": category, "error": "첫 페이지 재확인 실패"}
+        pages[1] = latest
+        total_pages = int(latest.get("totalPages") or 0)
+        for page in [p for p in pages if p > max(total_pages, 1)]:
+            pages.pop(page, None)
         target_sig = page_signature(pages[1].get("contents") or [])
         stale = [
             p for p in range(2, total_pages + 1)
-            if p not in pages or page_signature(pages[p].get("contents") or []) not in (target_sig, None)
+            if p not in pages or page_signature(pages[p].get("contents") or []) != target_sig or not target_sig
         ]
-        if not stale:
-            break
-        if round_index == 3:
+        if not stale or round_index == 3:
             break
         log(f"  육의전[{category}] 스냅숏 변경 감지 — {len(stale)}페이지 다시 읽기")
         fetch_pages(stale)
@@ -347,7 +358,7 @@ def fetch_market_listings(category: str, name_field: str, log,
             continue
         contents = data.get("contents") or []
         sig = page_signature(contents)
-        if sig is not None and final_sig is not None and sig != final_sig:
+        if not sig or sig != final_sig:
             stale_pages += 1
             continue
         rows.extend(contents)
@@ -368,7 +379,7 @@ def fetch_market_listings(category: str, name_field: str, log,
     stats = {
         "category": category,
         "snapshotAt": final_sig,
-        "totalElements": int(pages[1].get("totalElements") or len(rows)),
+        "totalElements": int(pages[1].get("totalElements") or 0),
         "pages": total_pages,
         "rows": len(rows),
         "stalePages": stale_pages,
@@ -550,9 +561,10 @@ def main(argv=None) -> int:
     parser.add_argument("--limit", type=int, default=0, help="앞에서부터 N개 편성만 갱신(시험용)")
     parser.add_argument("--offset", type=int, default=0, help="건너뛸 편성 수")
     parser.add_argument("--concurrency", type=int, default=2)
-    parser.add_argument("--spacing", type=float, default=0.25, help="요청 간 최소 간격(초)")
-    parser.add_argument("--market-concurrency", type=int, default=3)
-    parser.add_argument("--market-spacing", type=float, default=0.12, help="육의전 페이지 요청 간 최소 간격(초)")
+    parser.add_argument("--spacing", type=float, default=0.4, help="요청 간 최소 간격(초)")
+    parser.add_argument("--market-concurrency", type=int, default=2)
+    parser.add_argument("--market-spacing", type=float, default=0.4, help="육의전 페이지 요청 간 최소 간격(초)")
+    parser.add_argument("--skip-groups", action="store_true", help="일반 갱신에서는 편성 조회 생략")
     parser.add_argument("--skip-market", action="store_true", help="육의전 전체 매물 조회를 건너뜀(시험용)")
     parser.add_argument("--skip-verify", action="store_true", help="빈 재료 이름 검색 재확인을 건너뜀(시험용)")
     parser.add_argument("--cache-dir", default="", help="육의전 수집 결과를 파일에 캐시하고 재사용(시험·분할 실행용)")
@@ -563,8 +575,8 @@ def main(argv=None) -> int:
     log = (lambda *a: None) if args.quiet else (lambda *a: print(*a, file=sys.stderr, flush=True))
 
     started = time.time()
-    log("편성·품목 목록을 불러오는 중…")
-    groups = load_catalog()
+    log("일반 시세 갱신 · 편성 생략" if args.skip_groups else "정밀 시세 갱신 · 편성 포함")
+    groups = [] if args.skip_groups else load_catalog()
     items = load_items()
     log(f"편성 {len(groups)}개 · 품목 {len(items)}개")
 
@@ -760,7 +772,7 @@ def main(argv=None) -> int:
     )
     if results["fail"]:
         log(f"실패 {len(results['fail'])}건: " + ", ".join(f"{f['name']}({f['error']})" for f in results["fail"][:5]))
-    if results["ok"] == 0:
+    if not args.skip_groups and results["ok"] == 0:
         return 1
     return 0
 

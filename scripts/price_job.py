@@ -63,7 +63,7 @@ def protect(old, p):
     for alias, target in p.get('aliases', {}).items():
         target = labels.get(api.norm(target), target)
         if target in merged:
-            aliases[alias] = target
+            aliases.setdefault(alias, target)
     p['aliases'] = aliases
     require(all(v in merged for v in aliases.values()), '별칭 연결 오류')
     for name, row in old['items'].items():
@@ -79,23 +79,55 @@ def save(p):
     tmp.replace(DATA)
 
 
-def update(old, limit):
+def compare_catalog(old, result):
+    names = {api.norm(row['name']) for row in load(ROOT/'Catalog/catalog.json')['items'].values()}
+    added = sorted(set(result['items']) - set(old['items']))
+    unmatched = [n for n in added if api.norm(n) not in names]
+    print('신규 가격표 항목', len(added), '도감 대조 필요(용병 포함)', len(unmatched))
+    if unmatched:
+        print('대조 후보', json.dumps(unmatched, ensure_ascii=False))
+    return dict(added=len(added), unmatched=len(unmatched))
+
+
+def update(old, limit, mode):
     require(0 <= limit <= 10000, '편성 수 범위 오류')
+    require(mode in ('regular', 'full'), '가격 갱신 모드 오류')
+    full = mode == 'full'
+    require(full or not limit, '편성 제한은 정밀 갱신에서만 사용')
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / 'new.json'
-        require(api.main(['--skip-verify', '--limit', str(limit), '--out', str(path)]) == 0, '편성 수집 실패')
+        args = ['--skip-verify', '--limit', str(limit), '--out', str(path)]
+        if not full:
+            args.append('--skip-groups')
+        require(api.main(args) == 0, '가격 수집 실패')
         fresh = load(path)
     groups = fresh['groups']
     market = fresh['market']
-    require(groups['refreshed'] >= .8 * (min(limit, groups['total']) if limit else groups['total']), '편성 응답 부족')
+    expected = min(limit, groups['total']) if limit else groups['total']
+    if full:
+        require(expected > 0 and groups['refreshed'] >= .8 * expected, '편성 응답 부족')
+    else:
+        expected = 0
+        fresh['groups'] = dict(total=0, refreshed=0, failed=[], skipped=True)
+    for kind in ('items', 'units'):
+        info = market[kind]
+        require(info.get('snapshotAt') and info.get('stalePages') == 0
+                and info.get('rows') == info.get('totalElements'), '매물 시점 혼합 또는 누락: ' + kind)
+        previous = old.get('market', {}).get(kind, {}).get('snapshotAt')
+        require(not previous or info['snapshotAt'] >= previous, '시세 기준 시각 역행')
     require(all(not market[k].get('error') and market[k].get('rows') for k in ('items','units')), '매물 응답 없음')
     count = sum(bool(r[2]) for r in fresh['items'].values())
     require(count >= sum(bool(r[2]) for r in old['items'].values()) * .5, '시세 응답 급감')
     require(fresh['updatedAt'] > old['updatedAt'], '과거 시세')
     result = protect(old, fresh)
+    changes = compare_catalog(old, result)
+    if mode == 'regular' and old.get('groups'):
+        # Keep the most recent detailed scan for clients displaying coverage.
+        result['groups'] = dict(old['groups'], skipped=True)
+    result['mode'] = mode
     save(result)
     return dict(updatedAt=result['updatedAt'], fresh=count, retained=len(result['retained']),
-                missed=(min(limit, groups['total']) if limit else groups['total'])-groups['refreshed'],
+                catalog=changes, missed=expected-groups['refreshed'] if full else 0,
                 stalePages=sum(market[k].get('stalePages',0) for k in ('items','units')))
 
 
@@ -132,12 +164,15 @@ def run_id():
 def run(phase, limit=0, timed_out=False):
     state = load(STATE) if STATE.exists() else {}
     record = {'run':run_id(),'state':'failed'}
+    mode = os.environ.get('PRICE_MODE', 'regular')
+    if phase == 'main':
+        record['mode'] = mode
     try:
         if timed_out:
             raise TimeoutError()
         old = load(DATA)
         validate(old)
-        record.update(update(old,limit) if phase=='main' else verify(old,state))
+        record.update(update(old,limit,mode) if phase=='main' else verify(old,state))
         record['state']='ok'
     except api.AccessStopped as exc:
         record['state'] = 'http'+str(exc)

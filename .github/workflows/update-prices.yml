@@ -1,11 +1,21 @@
 name: 주작 시세 스냅숏 갱신
 on:
   schedule:
-    - cron: '37 */2 * * *'
+    - cron: '37 */4 * * *'
+    - cron: '37 2 * * 0'  # Sunday 11:37 KST
+  push:
+    branches: [main]
+    paths:
+      - 'Catalog/**'
   workflow_dispatch:
     inputs:
+      mode:
+        description: '일반 시세 / 정밀 시세(편성 포함)'
+        type: choice
+        options: [regular, full]
+        default: regular
       limit:
-        description: '조회할 편성 수 (0 = 전체)'
+        description: '정밀 갱신 편성 수 (0 = 전체, 양수는 정밀 모드)'
         type: number
         required: false
         default: 0
@@ -19,6 +29,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      PRICE_MODE: ${{ (github.event_name == 'push' || github.event.schedule == '37 2 * * 0' || inputs.mode == 'full' || inputs.limit > 0) && 'full' || 'regular' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,12 +39,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 scripts/test_price_job.py
+        env:
+          PRICE_MODE: regular
       - name: 주작 주요 시세
         env:
           PRICE_LIMIT: ${{ github.event.inputs.limit || '0' }}
         run: bash scripts/run_prices.sh main 52m
   extra:
     needs: prices
+    if: github.event_name == 'push' || github.event.schedule == '37 2 * * 0' || inputs.mode == 'full' || inputs.limit > 0
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
