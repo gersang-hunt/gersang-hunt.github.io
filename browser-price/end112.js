@@ -18,7 +18,12 @@
   if(job.seed){
    const synced=await chrome.runtime.sendMessage({type:'hello',seed:job.seed,until:job.until});
    if(synced?.version!==117)throw Error('캐시 연결을 확인해 주세요.');
-   status='synced';continue;
+   if(job.pair120){
+    await chrome.storage.local.set({pair120:m[2]});
+    await chrome.alarms.create('hunt-local-120',{periodInMinutes:0.5});
+    status='paired120';
+   }else status='synced';
+   continue;
   }
   if(job.done){bar.value=bar.max;note.textContent=job.done;setTimeout(()=>window.close(),1800);return;}
   if(!job.name||job.name.length>150||(!job.live&&i>=200))throw Error('품목 정보를 확인해 주세요.');

@@ -3,7 +3,7 @@ const vm=require('node:vm'),assert=require('node:assert/strict'),fs=require('nod
 let now=Date.now(),storage={},counter=0,last=0,deny=false;
 class Clock extends Date{static now(){return now}}
 function boot(){
- const c={Date:Clock,chrome:{storage:{local:{get:async()=>structuredClone(storage),set:async s=>storage=structuredClone(s)}},runtime:{onMessage:{addListener(){}},onMessageExternal:{addListener(){}}}},setTimeout:r=>{now+=3000;r()}};
+ const c={Date:Clock,chrome:{alarms:{onAlarm:{addListener(){}}},storage:{local:{get:async()=>structuredClone(storage),set:async s=>storage=structuredClone(s)}},runtime:{onStartup:{addListener(){}},onInstalled:{addListener(){}},onMessage:{addListener(){}},onMessageExternal:{addListener(){}}}},setTimeout:r=>{now+=3000;r()}};
  vm.runInNewContext(fs.readFileSync('browser-price/prices.js','utf8'),c);
  function hit(){assert(now-last>=3000);counter++;last=now;if(deny)throw Error('HTTP 403')}
  c.itemPrice=async m=>{hit();return {amount:m.name==='empty'?null:99,at:new Date(now).toISOString()}};

@@ -128,3 +128,44 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
 chrome.runtime.onMessageExternal.addListener((m,s,reply)=>{
  if(s.origin==='https://gersang-hunt.github.io')return dispatch(m,false,reply);
 });
+
+// Only the explicit pairing page enables the local alarm. No tabs or windows.
+const alarm120='hunt-local-120';
+let busy120=false;
+async function arm120(){
+ if((await chrome.storage.local.get('pair120')).pair120 && !await chrome.alarms.get(alarm120))
+  await chrome.alarms.create(alarm120,{periodInMinutes:0.5});
+}
+chrome.runtime.onInstalled.addListener(arm120);
+chrome.runtime.onStartup.addListener(arm120);
+chrome.alarms.onAlarm.addListener(a=>{if(a.name===alarm120)poll120()});
+async function poll120(){
+ if(busy120)return;
+ busy120=true;
+ try{
+  const {pair120}=await chrome.storage.local.get('pair120');
+  if(!/^[a-f0-9]{32}$/.test(pair120))return;
+  const post=async(path,timeout)=>{
+   const response=await fetch('http://127.0.0.1:49372/'+path,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(timeout)});
+   if(!response.ok)throw Error('local');
+   return response.json();
+  };
+  const a=crypto.randomUUID().replaceAll('-','');
+  const hello=await post('hello120/'+a,4500);
+  if(!/^[a-f0-9]{32}$/.test(hello.b))return;
+  const enc=new TextEncoder();
+  const key=await crypto.subtle.importKey('raw',enc.encode(pair120),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const mac=async label=>Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(label+a+hello.b))),b=>b.toString(16).padStart(2,'0')).join('');
+  if(hello.proof!==await mac('server'))return;
+  const session=await mac('client');
+  let status='ready117';
+  for(let i=0;;i++){
+   const job=await post(session+'/'+i+'/'+status,25000);
+   if(job.done)return;
+   if(job.wait){status='poll';continue;}
+   if(!job.live||typeof job.name!=='string'||!job.name||job.name.length>150)return;
+   const q=await new Promise(resolve=>dispatch({type:'item-price',name:job.name},true,resolve));
+   status=q?.until?'blocked~'+q.until:q?.error?'error':(q.amount===null?'empty':String(q.amount))+'~'+Date.parse(q.at);
+  }
+ }catch{}finally{busy120=false}
+}
