@@ -49,6 +49,7 @@ function rememberLivePrices(items, at){
    :(it.sell!=null&&Number.isFinite(Number(it.sell))?Number(it.sell):null);
   const hasMarket=it.market!==undefined||it.amount!==undefined;
   const market=it.market!==undefined?it.market:(it.amount!==undefined?it.amount:null);
+  if(hasMarket&&(!Number.isSafeInteger(Number(market))||Number(market)<=0||Number(market)>1e12))continue;
   const sell=rawShop!=null?rawShop:(existing&&existing[0]!=null?existing[0]:(prior&&prior[0]!=null?prior[0]:null));
   const bonus=it.bonus!=null?!!it.bonus:(existing?!!existing[1]:(prior?!!prior[1]:false));
   const marketValue=hasMarket?(market==null?null:Number(market)):(existing?existing[2]:(prior?prior[2]:null));

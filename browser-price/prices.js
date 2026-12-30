@@ -74,9 +74,11 @@ async function shared(m,internal){
  const now=Date.now(), rows=state.rows;
  state.until=Math.max(state.until,stopUntil);
  const save=()=>chrome.storage.local.set({[STORE]:state});
+ const last=state.last128??={};
+ for(const [k,row] of Object.entries(rows))if(row.desktopName&&okPrice(row.amount)&&row.t>0&&row.t<=now&&row.t>=(last[k]?.t||0))last[k]={...row};
  for(const [k,row] of Object.entries(rows))if(!(row.t<=now&&row.t>now-6*HOUR))delete rows[k];
  if(!internal&&m.type==='desktop123'){
-  return {items:Object.values(state.rows).filter(row=>row.desktopName&&okPrice(row.amount)).map(row=>({name:row.desktopName,amount:row.amount,at:row.t}))};
+  return {items:Object.values(last).filter(row=>row.t<=now&&row.desktopName&&okPrice(row.amount)).map(row=>({name:row.desktopName,amount:row.amount,at:row.t}))};
  }
  if(internal&&m.type==='hello'){
   if(m.until>now&&m.until<=now+6*HOUR)state.until=Math.max(state.until,m.until);
