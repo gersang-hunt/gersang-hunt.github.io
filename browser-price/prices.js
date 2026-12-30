@@ -54,6 +54,9 @@ async function itemPrice(msg){
  const key=canonItem(msg.name);
  const rows=listData.contents.filter(x=>x&&canonItem(x.itemName)===key);
  const prices=rows.map(x=>Number(x.price)).filter(p=>Number.isFinite(p)&&p>0);
+ if(listData.contents.some(x=>!x||!valid(x.itemName))||(listData.totalElements!==undefined&&(!Number.isSafeInteger(listData.totalElements)||listData.totalElements<listData.contents.length)))throw Error('Invalid row');
+ if(!rows.length)throw Error('Unconfirmed absence');
+ if(rows.some(x=>!['number','string'].includes(typeof x.price)||!/^\d+$/.test(String(x.price))||!okPrice(Number(x.price))))throw Error('Invalid price');
  const at=new Date().toISOString();
  return {name:msg.name,amount:prices.length?Math.min(...prices):null,count:rows.length,
   quantity:rows.reduce((sum,x)=>sum+(Number(x.totalQuantity)||0),0),asOf:at,at,source:BROWSER_SOURCE};
