@@ -155,7 +155,8 @@ async function loadGroup(id,name,view='hunt'){
   const previous=imported.find(x=>x.id===id);
   g=withSavedPrices(g,previous);
   const names=g.items.filter(it=>!it.unavailable&&!/거래불가|계정귀속|\(거불\)/.test(it.name)).map(it=>it.name);
-  const quote=ext&&targetName&&window.chrome?.runtime?.sendMessage
+  const groupQuote123=Number.isSafeInteger(id)&&id>0;
+  const quote=ext&&groupQuote123&&targetName&&window.chrome?.runtime?.sendMessage
    ? await chrome.runtime.sendMessage(ext,{type:'price',id,name:targetName,names}).catch(e=>({error:e.message})):null;
   if(sequence!==field.sequence)return;
   if(priceSnapshot){
@@ -204,6 +205,7 @@ async function loadGroup(id,name,view='hunt'){
    else if(view===activeHuntView)$(view).open=true;
   }
   render();
+  if(ext&&!quote?.error&&!quote?.until)list123(names.filter(n=>!quote?.items?.some(q=>canon(q.name)===canon(n))),()=>sequence===field.sequence&&(activeHuntView===initialView||(view==="hunt"&&activeHuntView==="drops")));
  }catch(error){if(sequence===field.sequence)field.status.textContent=error.message;}
 }
 
@@ -465,3 +467,56 @@ window.gsSuggest=(()=>{
  });
  return {attach,closeAll(){for(const c of controllers)c.close();}};
 })();
+
+let refreshTimer123, syncTimer123;
+function redraw123(){
+ clearTimeout(refreshTimer123);
+ refreshTimer123=setTimeout(()=>{
+  if(document.activeElement?.matches('#items input')){redraw123();return}
+  render();
+ },250);
+}
+window.addEventListener('gersang:prices',redraw123);
+async function sync123(){
+ const id=window.unified116?.();
+ if(!id||!window.chrome?.runtime?.sendMessage)return;
+ try{
+  const result=await chrome.runtime.sendMessage(id,{type:'desktop123'});
+  if(!window.unified116()||!Array.isArray(result?.items))return;
+  const batches=new Map();
+  for(const q of result.items){
+   if(!q?.name||!(q.amount>0)||!(q.at>(quoteTimes.get(canon(q.name))||0)))continue;
+   if(!batches.has(q.at))batches.set(q.at,[]);
+   batches.get(q.at).push(q);
+  }
+  for(const [at,items] of batches)rememberLivePrices(items,at);
+ }catch{}
+}
+function scheduleSync123(){
+ clearTimeout(syncTimer123);syncTimer123=setTimeout(sync123,120);
+}
+document.addEventListener('hunt-price-cache',scheduleSync123);
+window.addEventListener('pageshow',scheduleSync123);
+share116?.addEventListener('change',scheduleSync123);
+scheduleSync123();
+const inflight123=new Map();
+function query123(name){
+ const id=window.unified116?.();
+ if(!id||!name||/거래불가|계정귀속|\(거불\)/.test(name))return Promise.resolve(null);
+ const k=canon(name);
+ if(inflight123.has(k))return inflight123.get(k);
+ const task=Promise.resolve().then(()=>chrome.runtime.sendMessage(id,{type:'item-price',name}))
+ .catch(()=>null).finally(()=>inflight123.delete(k));
+ inflight123.set(k,task);return task;
+}
+async function list123(names,valid){
+ const seen=new Set();
+ for(const name of names){
+  if(!valid()||!window.unified116?.())return;
+  if(!name||seen.has(canon(name))||snapshotAliasKeys.has(canon(name))||(!snapshotPrices.has(canon(name))&&!window.GersangCatalog?.findItem?.(name)))continue;
+  seen.add(canon(name));
+  const q=await query123(name);
+  if(q?.until||q?.error)return;
+  if(q?.amount>0&&window.unified116?.())rememberLivePrices([{name,amount:q.amount}],Date.parse(q.at));
+ }
+}

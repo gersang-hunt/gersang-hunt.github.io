@@ -508,7 +508,14 @@
   if(r.cost!=null)box.append(element('p','제작 비용 '+currency.format(r.cost)+'냥','usage-note'));
   if(r.outputQty>1)box.append(element('p','1회 제작 시 '+r.outputQty+'개','usage-note'));
   const chips=element('div',null,'item-chip-grid');
-  for(const m of r.materials||[])chips.append(itemChip(m.name,'×'+m.qty));
+  for(const m of r.materials||[]){
+   const chip=itemChip(m.name,'×'+m.qty);
+   if(!/거래불가|계정귀속|\(거불\)/.test(m.name)){
+    const price=element('small');price.dataset.material123=m.name;
+    chip.append(price);
+   }
+   chips.append(chip);
+  }
   box.append(chips);
   if(r.note)box.append(element('p',r.note,'usage-note'));
   if(r.source)box.append(link('출처',r.source));
@@ -585,8 +592,10 @@
    const shp=stored.at?stored.shop:(drop.shop!=null?(drop.bonus?Math.floor(drop.shop*1.3):drop.shop):null);
    const code=codedDrop(drop.name);
    const shared=code?snapOf(code.name).shop:null;
-   const priceText=drop.unavailable?'거래불가':(mkt!=null?'육의전 '+currency.format(mkt)+'냥':(shp!=null?'상재 '+currency.format(shp)+'냥':shared!=null?'동명 상재 참고 '+currency.format(shared)+'냥':'시세 미확인'));
-   info.append(element('small',priceText));
+   const priceText=drop.unavailable?'거래불가':(autoMarket123(drop.name,shp,mkt)?'육의전 '+currency.format(mkt)+'냥':(shp!=null?'상재 '+currency.format(shp)+'냥':shared!=null?'동명 상재 참고 '+currency.format(shared)+'냥':'시세 미확인'));
+   const unit=element('small',priceText);
+   if(!drop.unavailable)unit.dataset.material123=drop.name;
+   info.append(unit);
    li.append(info);list.append(li);
   }
   box.append(drops.length?list:element('p','확률표에 등록된 드랍 품목이 없어요.','usage-note'));
@@ -607,6 +616,18 @@
   }
   return [...(byCatalogName.get(canon(name))||[])];
  }
+ function refreshDialog123(){
+  if(!dialog.open||!current)return;
+  for(const node of content.querySelectorAll('[data-material123]')){
+   const n=node.dataset.material123;
+   if(snapshotPrices.has(canon(n)))node.textContent=(basis123(n)||'단가 미확인')+' · '+date123(n);
+  }
+  if(!$('usagePrices').hidden&&snapshotPrices.has(canon(current.row.name))){
+   const r=current.row;
+   paintPrices({...r,auction:edits[r.id]?.m??snapOf(r.name).market},current.fromCatalog,current.data123?.prices);
+  }
+ }
+ window.addEventListener('gersang:prices',refreshDialog123);
  function paint(data) {
   if(data.monster && !(data.rows||[]).length && !data.equipment && !data.recipe){
    $('usagePrices').hidden=true;
@@ -731,7 +752,7 @@
   try {
    const entry=snapshotPrices.get(canon(name));
    if(!entry)return {shop:null,market:null,at:null};
-   return {shop:$('bonus').value==='0'?entry[0]:snapshotShop(entry),market:entry[2]!=null?Number(entry[2]):null,at:quoteTimes.get(canon(name))||priceSnapshot?.at||null};
+   return {shop:($('bonus').value==='0'?entry[0]:snapshotShop(entry))??DATA.items[ids.get(canon(name))]?.[1]??null,market:entry[2]!=null?Number(entry[2]):null,at:quoteTimes.get(canon(name))||priceSnapshot?.at||null};
   }catch{return {shop:null,market:null,at:null};}
  }
  function paintPrices(row,catalog,prices) {
@@ -751,7 +772,7 @@
   for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
    const useShared=mode==='s'&&value==null&&shared!=null&&!row.unavailable;
    const part=element('div');part.append(element('small',useShared?'상재가 · 동명 품목 참고':label),element('strong',useShared?money(shared):row.unavailable?'거래불가':value==null?(catalog&&liveListing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
-   if(catalog && mode==='m' && (liveListing||market!=null)){
+   if(mode==='m' && (liveListing||market!=null)){
     const srcLabel=liveListing?.source||(stored.at>priceSnapshot?.at?'브라우저 조회 시세':stored.at?'저장된 주작 시세':(listing?.source||'계산기에 저장된 시세'));
     const time=liveListing?.asOf?new Date(liveListing.asOf):(stored.at?new Date(stored.at):null);
     part.append(element('small',srcLabel+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
@@ -793,8 +814,8 @@
   else paintPrices(row,fromCatalog,null);
   // V0.60: 도감에서 연 품목은 확장 프로그램(jujak-prices 1.0.2+)에 거타 육의전 최저가를 바로 요청한다.
   const ext=window.unified116?.();
-  const quotePromise=fromCatalog && !row.isMonster && ext && window.chrome?.runtime?.sendMessage
-   ? chrome.runtime.sendMessage(ext,{type:'item-price',name:row.name}).catch(e=>({error:e?.message||String(e)}))
+  const quotePromise=(window.GersangCatalog?.findItem?.(row.name)||snapshotPrices.has(canon(row.name))) && !row.heroCode && !row.unavailable && !row.isMonster && ext && window.chrome?.runtime?.sendMessage
+   ? query123(row.name)
    : null;
   const fromQuote=quote=>!quote || quote.error || quote.amount===undefined ? null : {...quote,amount:quote.amount==null?null:Number(quote.amount),asOf:quote.asOf||quote.at,source:quote.source||'내 브라우저에서 거타 조회'};
   const applyQuote=(data,quote)=>{
@@ -839,7 +860,13 @@
     if(data.rows.length && !confirmedUseKeys.has(useKey(row.name))){
      recordItemUse(row.name);render();
     }
+    current.data123=data;
     paint(prepareUses(data,lateCat));
+    refreshDialog123();
+    const visible123=()=>dialog.open&&token===ticket;
+    const readList123=()=>list123([...content.querySelectorAll('[data-material123]')].filter(x=>!x.closest('details:not([open])')).map(x=>x.dataset.material123),visible123);
+    readList123();
+    for(const d of content.querySelectorAll('details'))d.addEventListener('toggle',()=>{if(d.open&&visible123())readList123()});
     if(quotePromise)quotePromise.then(quote=>{if(dialog.open&&token===ticket)applyQuote(data,quote);});
    }
   }catch{

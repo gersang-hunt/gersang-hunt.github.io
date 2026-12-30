@@ -92,7 +92,7 @@ function applySnapshot(data){
   const id=ids.get(key);
   if(id==null)continue;
   const item=DATA.items[id];
-  item[1]=shop;
+  if(shop!=null)item[1]=shop;
   item[2]=entry[2]??null;
   if(shop==null)rawPrices.delete(id);
   if(shop!=null)rawPrices.set(id,[entry[0],!!entry[1]]);

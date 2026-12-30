@@ -41271,6 +41271,15 @@ function variantBase(name) {
  if (!types.length || usageKey(base) === usageKey(name)) return null;
  return {name:base, key:usageKey(base), types};
 }
+// 월천귀문 임무에 한해 옛 약칭을 연결한다. 일반 제작/획득처에는 적용하지 않는다.
+for(const [oldName,current] of [['부서진 투구','바유의 부서진 투구'],['부서진 창','야차의 부서진 창'],['끊어진 활','루드라의 끊어진 활'],['부서진 시타르','건달바의 부서진 시타르']]){
+ const k=usageKey(current);
+ for(const r of storedUses.get(usageKey(oldName))||[]){
+  if(r.kind!=='quest'||!r.source?.endsWith('/quest/yuetian.asp'))continue;
+  if(storedUses.get(k)?.some(x=>x.kind===r.kind&&x.name===r.name)||usageCatalog.materials[k]?.some(x=>x[0]===r.kind&&x[1]===r.name&&!x[4]))continue;
+  storedUses.set(k,[...(storedUses.get(k)||[]),{...r,detail:'퀘스트 자료 표기 · '+oldName}]);
+ }
+}
 const aliasStoredUses = new Map();
 for (const [storedKey, rows] of storedUses) {
  const canonical = canonicalItem(storedKey);

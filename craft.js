@@ -46,7 +46,7 @@
     if (custom != null && custom !== '' && Number.isFinite(Number(custom))) {
       return { price: Number(custom), src: '직접 입력', live: false, market: base.market, shop: base.shop };
     }
-    if (base.market != null && base.market > 0) {
+    if (autoMarket123(name,base.shop,base.market)) {
       return { price: base.market, src: '육의전', live: base.live, market: base.market, shop: base.shop };
     }
     if (base.shop != null && base.shop > 0) {
@@ -68,7 +68,7 @@
     }
     try { snap = snapshotPrices?.get(key) ?? null; } catch { }
     if (snap) {
-      shop = document.getElementById('bonus')?.value==='0' ? snap[0] : typeof snapshotShop === 'function' ? snapshotShop(snap) : (snap[0] == null ? null : snap[1] ? Math.floor(snap[0] * 1.3) : snap[0]);
+      if(snap[0]!=null)shop = document.getElementById('bonus')?.value==='0' ? snap[0] : typeof snapshotShop === 'function' ? snapshotShop(snap) : (snap[0] == null ? null : snap[1] ? Math.floor(snap[0] * 1.3) : snap[0]);
       market = num(snap[2]);
     }
     return { shop, market, snap: !!snap, live, id };
@@ -88,13 +88,13 @@
 
   function liveEligible(name) {
     const raw = String(name || '').trim();
-    if (!raw || /^(\d+)억\s*지전$/.test(raw)) return false;
+    if (/거래불가|계정귀속|\(거불\)/.test(raw)||!raw || /^(\d+)억\s*지전$/.test(raw)) return false;
     const key = typeof canon === 'function' ? canon(raw) : raw;
     try {
       /* 제작 자료 표기 별칭은 거타에 같은 이름이 없어 조회하면 '매물 없음'으로 덮어쓸 수 있다. */
       if (typeof snapshotAliasKeys !== 'undefined' && snapshotAliasKeys.has(key)) return false;
-      /* 거타 정식 품명(스냅숏에 있는 이름)만 조회한다. */
-      return typeof snapshotPrices !== 'undefined' && snapshotPrices.has(key);
+      /* 저장된 시세 또는 설치 도감에 있는 품명만 조회한다. */
+      return (typeof snapshotPrices !== 'undefined' && snapshotPrices.has(key)) || !!window.GersangCatalog?.findItem?.(raw);
     } catch { return false; }
   }
 
@@ -122,7 +122,7 @@
         if (!liveExtension()) {liveQueue=[];liveAsked.clear();break;}
         const name = liveQueue.shift();
         let quote = null;
-        try { quote = await chrome.runtime.sendMessage(ext, { type: 'item-price', name }); }
+        try { quote = await query123(name); }
         catch { quote = null; }
         if (quote?.until) {liveQueue=[];liveAsked.clear();break;}
         if (quote && !quote.error && quote.amount > 0) {
@@ -857,7 +857,9 @@
         const nm = el('button', mn, 'craft-mat-name');
         nm.type = 'button';
         nm.onclick = () => openMatInfo(mn);
+        if(!isLevel)nm.title=date123(mn);
         idBox.append(nm, el('small', isLevel ? '레벨링 전직(비용 없음)' : '×' + mq, 'craft-mat-sub'));
+        if(!isLevel)idBox.append(el('small',date123(mn),'craft-mat-sub'));
         row.append(idBox);
         if (unit == null) { row.append(el('span', '단가 미확인', 'craft-src warn')); missing++; }
         else {
@@ -1038,6 +1040,7 @@
         priceBox.append(valueBtn);
       }
       if (!(shown == null && badge.text === '단가 미확인')) priceBox.append(el('span', badge.text, badge.cls));
+      if(!isLevel && !badge.cls.includes('custom'))priceBox.append(el('small',date123(name),'craft-mat-sub'));
       if (rec) {
         const craftBtn = el('button', st.craft ? '제작 중' : '제작', 'craft-toggle');
         craftBtn.type = 'button';

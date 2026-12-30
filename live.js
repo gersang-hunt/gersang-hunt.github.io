@@ -22,7 +22,7 @@ function integrate(g){
   const item=DATA.items[id];
   if(it.image)icons.set(id,it.image);
   if(!g.source || (['saved','browser','snapshot'].includes(g.source) && !(livePrices.get(id)>(it.quoteAt||Date.parse(g.at))))){
-   if(it.shop!=null||g.source==='snapshot'&&it.rawShop===null)item[1]=it.shop;
+   if(it.shop!=null)item[1]=it.shop;
    if(it.market!=null)item[2]=it.market;livePrices.set(id,it.quoteAt||Date.parse(g.at));
    if(it.rawShop!=null)rawPrices.set(id,[it.rawShop,it.bonus]);
   }
@@ -39,3 +39,21 @@ function integrate(g){
  return label;
 }
 for(const g of imported)integrate(g);
+
+function autoMarket123(name,sell,buy){
+ const key=canon(name);
+ return !/거래불가|계정귀속|\(거불\)/.test(name)&&usage123.has(key)&&modes.get(key)!=='s'&&buy>0&&buy*100>=(sell||0)*115;
+}
+function date123(name){
+ const stamp=quoteTimes.get(canon(name));
+ if(!stamp)return '시세 일자 미확인';
+ const d=new Date(stamp+32400000).toISOString();
+ return (stamp>(priceSnapshot?.at||0)?'조회 ':'저장 ')+d.slice(0,10)+' '+d.slice(11,16);
+}
+function basis123(name){
+ const row=snapshotPrices.get(canon(name));
+ if(!row||/거래불가|계정귀속|\(거불\)/.test(name))return '';
+ const shop=snapshotShop(row)??DATA.items[ids.get(canon(name))]?.[1],market=row[2],auction=autoMarket123(name,shop,market);
+ const value=auction?market:shop;
+ return value>0?(auction?'육의전 ':'상재 ')+money(value):'단가 미확인';
+}

@@ -58,7 +58,7 @@ function inputConditions() {
   const mix = $('mix').valueAsNumber;
   const packs = $('packs').value;
   const hours = Number(lastHours);
-  const premium = Number($('premium').value);
+  $('premium').value='15';const premium = 15;
   const cycle=mode==='cycle';
   const seconds=$('clearSec').valueAsNumber+$('searchSec').valueAsNumber;
   const invalid = (cycle ? !$('clearSec').validity.valid || !$('searchSec').validity.valid : !Number.isFinite(pace) || !$('pace').validity.valid) ||
@@ -97,7 +97,7 @@ function details(place, conditions) {
     // Respect established shop presets unless the user selects another basis.
     const preset=modes.get(canon(name))==='s'?'s':'a', ring=type==='r';
     const method=edit.mode||preset;
-    const auctionWins = type!=='x' && market>0 && (shop==null || (premium===0 ? market>shop : market*100>=shop*(100+premium)));
+    const auctionWins = type!=='x' && autoMarket123(name,shop,market);
     const priorQuote = !Object.hasOwn(edit,'m') && market>0 && typeof priceSnapshot!=='undefined' && priceSnapshot && (livePrices.get(id)??0)>0 && livePrices.get(id)<priceSnapshot.at;
     const applied = method==='a' ? (auctionWins ? 'm':'s') : method;
     const price = applied==='u' ? edit.u : applied==='m' ? market : applied==='w' ? (edit.w ?? shop) : shop;
@@ -196,7 +196,7 @@ function rowIconHtml(row,cls='icon'){
 function rowHtml(row) {
   const name = escapeHtml(row.name);
   const pricing=row.unavailable?'<td>—</td><td>—</td><td>—</td>':
-    '<td>'+priceChoice(row,'s',row.shop)+'</td><td>'+priceChoice(row,'m',row.auction)+'</td><td>'+priceChoice(row,'u',row.edit.u)+
+    '<td>'+priceChoice(row,'s',row.shop)+'</td><td>'+priceChoice(row,'m',row.auction)+'<small class="quote-stamp">'+(Object.hasOwn(row.edit,'m')?'직접 입력':date123(row.name))+'</small>'+'</td><td>'+priceChoice(row,'u',row.edit.u)+
     (($('weaponPrices').checked||row.applied==='w')?'<small>무기 단가</small>'+priceChoice(row,'w',row.edit.w??row.shop):'')+'</td>';
   return '<tr data-id="'+row.id+'"><td><button class="item-open" type="button" data-usage="'+row.id+'" aria-haspopup="dialog" aria-label="'+name+' 사용처 보기">'+rowIconHtml(row,'icon')+'<b>'+name+'</b></button><small class="dropSource"></small><small class="type"></small><small class="dropOdds"></small></td><td class="qty"></td>'+pricing+
     '<td><b class="applied"></b><button type="button" class="undo-sale" data-undo>선택 복원</button></td><td class="income"></td></tr>';

@@ -72,6 +72,9 @@ async function shared(m,internal){
  state.until=Math.max(state.until,stopUntil);
  const save=()=>chrome.storage.local.set({[STORE]:state});
  for(const [k,row] of Object.entries(rows))if(!(row.t<=now&&row.t>now-6*HOUR))delete rows[k];
+ if(!internal&&m.type==='desktop123'){
+  return {items:Object.values(state.rows).filter(row=>row.desktopName&&okPrice(row.amount)).map(row=>({name:row.desktopName,amount:row.amount,at:row.t}))};
+ }
  if(internal&&m.type==='hello'){
   if(m.until>now&&m.until<=now+6*HOUR)state.until=Math.max(state.until,m.until);
   for(const r of m.seed||[]){
@@ -114,6 +117,9 @@ async function shared(m,internal){
   return {items,at:items.map(x=>x.at).sort().pop(),cached,error,...pause};
  }
  const row=rows[key(m.name)];
+ if(internal&&row&&row.amount&&row.desktopName!==m.name){
+  row.desktopName=m.name;await save();
+ }
  if(!row)return pause.until?pause:{error:error||'시세 미확인'};
  return {name:m.name,amount:row.amount,at:new Date(row.t).toISOString(),source:cached?'통합 캐시':BROWSER_SOURCE,cached};
 }
