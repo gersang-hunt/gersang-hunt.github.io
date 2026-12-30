@@ -148,12 +148,37 @@ async function arm120(){
 chrome.runtime.onInstalled.addListener(arm120);
 chrome.runtime.onStartup.addListener(arm120);
 chrome.alarms.onAlarm.addListener(a=>{if(a.name===alarm120)poll120()});
+// Read our own unpacked manifest. No price request, quota use or external update URL.
+async function reloadIfNewer127(){
+ try{
+  const current=chrome.runtime.getManifest();
+  const response=await fetch(chrome.runtime.getURL('manifest.json'),{cache:'no-store'});
+  if(!response.ok)return false;
+  const disk=await response.json();
+  if(!current.key||disk.key!==current.key||!/^\d+(?:\.\d+){1,3}$/.test(disk.version))return false;
+  const a=disk.version.split('.').map(Number),b=current.version.split('.').map(Number);
+  const diff=[0,1,2,3].map(i=>(a[i]||0)-(b[i]||0)).find(x=>x!==0);
+  if(!(diff>0))return false;
+  // Do not interrupt an active web lookup or the initial pairing tab.
+  const prior=queue;
+  await prior;
+  if(prior!==queue)return false;
+  if(chrome.runtime.getContexts){
+   const pages=await chrome.runtime.getContexts({contextTypes:['TAB']});
+   if(pages.some(p=>p.documentUrl?.startsWith(chrome.runtime.getURL('end112.html'))))return false;
+  }
+  if(prior!==queue)return false;
+  chrome.runtime.reload();
+  return true;
+ }catch{return false;}
+}
 async function poll120(){
  if(busy120)return;
  busy120=true;
  try{
   const {pair120}=await chrome.storage.local.get('pair120');
   if(!/^[a-f0-9]{32}$/.test(pair120))return;
+  if(await reloadIfNewer127())return;
   const post=async(path,timeout)=>{
    const response=await fetch('http://127.0.0.1:49372/'+path,{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(timeout)});
    if(!response.ok)throw Error('local');
