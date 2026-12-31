@@ -3,7 +3,7 @@ const canonItem=s=>String(s||'').normalize('NFKC').replace(/[\s_]/g,'');
 
 function flightStream(html){
  let stream='';
- for(const match of html.matchAll(/self\.__next_f\.push\((\[.*?\])\)<\/script>/gs)){
+ for(const match of html.matchAll(/self\.__next_f\.push\(\s*(\[.*?\])\s*\)\s*;?\s*<\/script>/gs)){
   try{const [kind,payload]=JSON.parse(match[1]);if(kind===1)stream+=payload;}catch{}
  }
  return stream;
@@ -24,7 +24,54 @@ function flightObject(stream,marker){
  return null;
 }
 
-// V1.0.2: 편성(몬스터) 조회 — 기존 동작 그대로.
+// 가격표와 같은 객체에 있는 서버 정보만 신뢰한다. 필드 순서와 간격은 무관하다.
+function groupData(stream,msg){
+ let result=null,budget=8000000;
+ const isId=(v,id)=>v===id||v===String(id);
+ for(const line of stream.split('\n')){
+  if(!line.includes('"listData"'))continue;
+  const stack=[];
+  for(let i=0;i<line.length;i++){
+   const c=line[i];
+   if(c==='"'){
+    const start=i;
+    while(++i<line.length&&line[i]!=='"')if(line[i]==='\\')i++;
+    if(stack.length&&i-start===9&&line.startsWith('"listData"',start))stack.at(-1).candidate=true;
+   }else if(c==='{')stack.push({start:i});
+   else if(c==='}'&&stack.length){
+    const frame=stack.pop();
+    if(!frame.candidate)continue;
+    if((budget-=i+1-frame.start)<0)throw Error('가격표 크기 초과');
+    let parent;
+    try{parent=JSON.parse(line.slice(frame.start,i+1));}catch{continue;}
+    const g=parent.listData;
+    if(!g||!isId(parent.serverId,2)||g.monsterName!==msg.name||!Array.isArray(g.dropItemList))continue;
+    if(g.serverId!==undefined&&!isId(g.serverId,2))continue;
+    if([parent.monsterGroupId,g.monsterGroupId].some(id=>id!==undefined&&!isId(id,msg.id)))continue;
+    if(result&&JSON.stringify(result.dropItemList)!==JSON.stringify(g.dropItemList))throw Error('가격표 중복');
+    result=g;
+   }
+  }
+ }
+ if(!result)throw Error('선택한 주작 편성을 확인하지 못했습니다.');
+ return result;
+}
+function groupRows(data,requested){
+ const allowed=new Set(requested.map(key)),prices=new Map();
+ for(const row of data.dropItemList){
+  if(!valid(row?.itemName))throw Error('품목명 확인 필요');
+  const k=key(row.itemName);
+  if(!allowed.has(k))continue;
+  const raw=row.itemMarketPrice;
+  if(raw===null||raw===0||raw==='0')continue;
+  const amount=typeof raw==='string'&&/^\d+$/.test(raw)?Number(raw):raw;
+  if(!okPrice(amount))throw Error('단가 확인 필요');
+  if(prices.has(k)&&prices.get(k).market!==amount)throw Error('동명 가격 불일치');
+  prices.set(k,{name:row.itemName,market:amount});
+ }
+ if(!prices.size)throw Error('확인된 가격 없음');
+ return [...prices.values()];
+}
 async function groupPrice(msg){
  const url=new URL('https://geota.co.kr/gersang/calculator/store');
  url.search=new URLSearchParams({serverId:'2',keyword:msg.name,monsterGroupId:String(msg.id)});
@@ -34,10 +81,7 @@ async function groupPrice(msg){
  if(html.length>4000000)throw Error('페이지 크기 초과');
  // Return only the selected public price records, never raw HTML.
  const stream=flightStream(html);
- const group=flightObject(stream,/"serverId":2,"listData":(?=\{)/);
- if(!group)throw Error('주작 가격표를 찾지 못했습니다.');
- if(group.monsterName!==msg.name || !Array.isArray(group.dropItemList))throw Error('선택한 몬스터의 가격표를 확인하지 못했습니다.');
- return {items:group.dropItemList.map(x=>({name:x.itemName,monsterNames:x.monsterNames,rawShop:x.itemSellPrice??null,bonus:!x.isExistStore,market:x.itemMarketPrice??null})),at:new Date().toISOString()};
+ return {items:groupRows(groupData(stream,msg),msg.names),at:new Date().toISOString()};
 }
 
 // V1.0.2: 개별 품목 조회 — 거타 육의전(주작) 목록에서 정확히 같은 이름의 품목만 골라 최저 매물가를 돌려준다.
