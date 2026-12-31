@@ -1,0 +1,78 @@
+name: Board full check and publication
+on:
+  push:
+    branches: [main, codex/reliability132]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: board-check-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compare all IDs and reference data
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then BEFORE=$(git rev-parse HEAD^); fi
+          node scripts/release-data.cjs "$BEFORE"
+          for check in audit-item-fields audit-integrity audit-local-data audit-element audit-sources test-automatic-prices test-quests123 test-shared116 test-evidence; do
+            node "scripts/$check.cjs"
+          done
+      - name: Desktop and mobile
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node scripts/audit-menu.cjs
+          MOBILE=1 node scripts/audit-menu.cjs
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open each item and follow all acquisition paths offline
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/qa" playwright@1.56.1
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          node scripts/audit-catalog.cjs "$RUNNER_TEMP/verified.ndjson"
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: [data, catalog]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: publish
+        uses: actions/deploy-pages@v4

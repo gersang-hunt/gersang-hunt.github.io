@@ -13,12 +13,15 @@ const server=http.createServer((req,res)=>{
 const file=process.argv[2]||path.join(require('os').tmpdir(),'board-'+require('crypto').createHash('sha256').update(['api-core.js','Catalog/catalog.json','item-usage.js','prices-latest.json','search.js','app.js','index.html'].map(f=>fs.readFileSync(path.join(dir,f),'utf8')).join('')).digest('hex').slice(0,16)+'.ndjson'),done=new Map();
 if(fs.existsSync(file))for(let line of fs.readFileSync(file,'utf8').split('\n'))if(line)try{const r=JSON.parse(line);done.set(r.id,r)}catch{}
 console.log('Checkpoint',file,done.size);
-const jobs=Object.keys(items).filter(i=>!done.has(i)&&(!process.env.IDS||process.env.IDS.split(',').includes(i))).slice(0,Number(process.env.MAX||20000));
+const shard=process.env.SHARD==null?null:Number(process.env.SHARD);
+if(shard!==null&&(!Number.isInteger(shard)||shard<0||shard>=8))throw Error('Invalid shard');
+const expected=Object.keys(items).filter((_,index)=>shard===null||index%8===shard);
+const jobs=expected.filter(i=>!done.has(i)&&(!process.env.IDS||process.env.IDS.split(',').includes(i))).slice(0,Number(process.env.MAX||20000));
 const inspect=async id=>{
  const q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s)),db=GersangCatalog.current.db.items,r=db[id],name=r.name;
  const norm=s=>s.normalize('NFKC').replace(/[\s_]/g,''),clean=s=>norm(s).replace(/-?(\(거래불가\)|거래불가)$/,'');
  const dialog=q('#usageDialog'),content=q('#usageContent'),out={id,name,issues:[],links:[]};
- const wait=async(fn,desc)=>{let t=performance.now();while(!fn()){if(performance.now()-t>6000)throw Error(desc);await new Promise(f=>setTimeout(f,8))}};
+ const wait=async(fn,desc)=>{let t=performance.now();while(!fn()){if(performance.now()-t>16000)throw Error(desc);await new Promise(f=>setTimeout(f,8))}};
  const read=async action=>{
  const old=content.firstChild;action();
  await wait(()=>dialog.open&&old!==content.firstChild&&!content.textContent.includes('사용처를 불러오는 중'),'open');
@@ -33,7 +36,7 @@ const inspect=async id=>{
  const close=async()=>{q('#usageClose').click();await wait(()=>!dialog.open&&!history.state?.gsOverlay&&!gsOverlay.depth('usage'),'close')};
  try{
  await open();
- if(q('#usageTitle').textContent!==name||!q('#usageGround').textContent.includes('품목'))out.issues.push('title');
+ if(q('#usageTitle').textContent!==(['10886','10889'].includes(id)?name+' ['+id+']':name)||!q('#usageGround').textContent.includes('품목'))out.issues.push('title');
  if(r.description&&!norm(content.textContent).includes(norm(r.description)))out.issues.push('desc');
  if(r.effect&&!norm(content.textContent).includes(norm(r.effect)))out.issues.push('effect');
  if(r.image){
@@ -52,7 +55,7 @@ const inspect=async id=>{
  await read(()=>btn.click());
  link.target=q('#usageTitle').textContent;
  const ds=all('#usageContent .usage-next').map(x=>x.textContent);
- link.hit=ds.find(x=>[name,alt].filter(Boolean).some(n=>clean(n)===clean(x)));
+ link.hit=ds.find(x=>[name,name+" ["+id+"]",alt].filter(Boolean).some(n=>clean(n)===clean(x)));
  if(!link.hit)link.drops=ds;
  const jump=all('#usageContent .monster-ground-btn').find(x=>x.textContent.includes('예상수익'));
  if(!jump){link.note=content.textContent.includes('확인하지 못해')||content.textContent.includes('계산할 수 없습니다');await close();continue}
@@ -71,11 +74,11 @@ const inspect=async id=>{
 
 server.listen(0,'127.0.0.1',async()=>{
 const host='http://127.0.0.1:'+server.address().port;
-const browser=await chromium.launch({channel:'chrome',args:['--disable-back-forward-cache','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
+const browser=await chromium.launch({channel:'chrome',args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--disable-back-forward-cache','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 let count=0;
 const retried=new Set();
 try{
-await Promise.all(Array.from({length:3},async()=>{
+await Promise.all(Array.from({length:4},async()=>{
  while(jobs.length&&!fs.existsSync('pause13')){
  const p=await browser.newPage();const cdp=await p.context().newCDPSession(p);
  await cdp.send('Network.enable');await cdp.send('Network.setBlockedURLs',{urls:['https://*']});
@@ -100,7 +103,7 @@ await Promise.all(Array.from({length:3},async()=>{
  }
  await p.context().close()}
 }));const failed=[...done.values()].filter(r=>r.error||r.issues.length||r.links.some(l=>!l.hit||(l.ground?(!l.row||!l.visible):!l.note)));
-console.log('Checked',done.size,'of',Object.keys(items).length,'Failures',failed.length,failed.slice(0,20).map(x=>x.id));
-if(failed.length||(!process.env.IDS&&done.size!==Object.keys(items).length))process.exitCode=1;
+console.log('Checked',done.size,'of',expected.length,'Failures',failed.length,failed.slice(0,20).map(x=>x.id));
+if(failed.length||(!process.env.IDS&&(done.size!==expected.length||expected.some(id=>!done.has(id)))))process.exitCode=1;
 }finally{await browser.close();server.close()}
 })

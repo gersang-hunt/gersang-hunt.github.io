@@ -146,6 +146,18 @@ function showConditions(c) {
     c.hours+'시간 · '+quantities.format(c.mode==='cycle'?Math.floor(c.perHour):c.perHour)+(c.mode==='kills'?'마리/시간 · 편성의 개체 비율 적용':'전투/시간 · 전투당 평균 '+quantities.format(c.packsPerFight)+'부대');
 }
 
+function confidence132(rows,now=Date.now()){
+ const n=[0,0,0,0,0,0];
+ for(const r of rows){
+  if(r.unavailable){n[5]++;continue}
+  if(r.unknown||!(r.price>0)){n[4]++;continue}
+  if(Object.hasOwn(r.edit,r.applied)||r.applied==='u'){n[3]++;continue}
+  if(r.applied!=='m'){n[2]++;continue}
+  const q=typeof observed132==='undefined'?null:observed132.get(canon(r.name));
+  n[q&&q[0]===r.price&&now>=q[1]&&now-q[1]<21600000?0:1]++;
+ }
+ return ['6시간 내','이전 시세','상재','직접 지정','미확인','수익 제외'].map((s,i)=>n[i]?s+' '+n[i]+'종':'').filter(Boolean).join(' · ');
+}
 function comparisonCard(result,c) {
   const {place,total,regular,high,ring,pending,s,m,w} = result;
   if(c.invalid) return '<p class="hint">사냥 조건을 입력하세요.</p>';
@@ -153,6 +165,7 @@ function comparisonCard(result,c) {
     '<dl><dt>시간당 기대 매출</dt><dd>'+money(total/c.hours)+'</dd><dt>고가템 0개일 때</dt><dd>'+money(regular)+
     '</dd><dt>고가템 획득 확률</dt><dd>'+percentage(high)+'</dd><dt>레어 반지 획득 확률</dt><dd>'+percentage(ring)+
     '</dd><dt class="s">상재</dt><dd class="s">'+money(s)+'</dd><dt class="m">육의전</dt><dd class="m">'+money(m)+'</dd><dt>무기</dt><dd>'+money(w)+'</dd><dt>사용자 단가</dt><dd>'+money(result.u)+'</dd></dl>'+
+    '<p class="hint reliability132">수익 근거 · '+confidence132(result.rows)+'</p>'+
     (pending?'<p class="hint">단가·확률 미확인 '+pending+'건 합산 보류</p>':'')+
     '<button class="link" type="button" data-place="'+escapeHtml(place.name)+'">드랍 상세 보기</button>';
 }
@@ -301,6 +314,7 @@ function render(rebuild=true) {
   $('dropsCurrent').textContent = detail.place.name;
   $('simCurrent').textContent = activeGround('sim');
   $('detailStatus').textContent = detail.place.name+' · '+detail.rows.length+'품목'+(detail.pending?' · 미산정 '+detail.pending+'건':'');
+  $('detailStatus').textContent+=' · '+confidence132(detail.rows);
   $('monsters').innerHTML = '<p class="hint">한 부대 기준</p><ul>'+detail.formation.map(([name,count])=>'<li>'+escapeHtml(name)+' × '+count+'</li>').join('')+'</ul>';
   if(window.huntXp){
     const el=$('formation');

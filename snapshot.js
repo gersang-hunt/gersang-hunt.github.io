@@ -3,6 +3,7 @@
 // PC의 Chrome 확장 프로그램(jujak-prices)이 없으면 거타를 직접 조회할 수 없어서,
 // 저장소에 주기적으로 갱신되는 시세 파일을 대신 사용한다. 확장 프로그램이 있으면
 // 검색한 편성·도감 품목에서 브라우저로 직접 조회한 값이 우선한다.
+const observed132=new Map();
 const snapshotFile='prices-latest.json';
 const snapshotPrices=new Map(), quoteTimes=new Map();
 const snapshotAliasKeys=new Set();  // V0.62: 제작 자료 표기 별칭 키(거타 정식 품명이 아니라 라이브 조회 대상에선 뺀다)
@@ -19,6 +20,7 @@ function saveLiveItemStore(store){
 }
 function applyLiveEntry(key,id,entry,stamp){
  const sell=entry[0]==null?null:Number(entry[0]), bonus=!!entry[1], market=entry[2]==null?null:Number(entry[2]);
+ if(entry[2]>0&&entry[4]===stamp)observed132.set(key,[entry[2],stamp]);
  quoteTimes.set(key,stamp);
  snapshotPrices.set(key,[sell,bonus?1:0,market]);
  if(sell!=null)catalogShop.set(key,[sell,bonus]);
@@ -55,7 +57,7 @@ function rememberLivePrices(items, at){
   const sell=rawShop!=null?rawShop:(existing&&existing[0]!=null?existing[0]:(prior&&prior[0]!=null?prior[0]:null));
   const bonus=it.bonus!=null?!!it.bonus:(existing?!!existing[1]:(prior?!!prior[1]:false));
   const marketValue=hasMarket?(market==null?null:Number(market)):(existing?existing[2]:(prior?prior[2]:null));
-  const entry=[sell==null?null:Number(sell),bonus?1:0,marketValue==null?null:Number(marketValue),stamp];
+  const entry=[sell==null?null:Number(sell),bonus?1:0,marketValue==null?null:Number(marketValue),stamp,hasMarket?stamp:(prior?.[4]||0)];
   store[key]=entry;applyLiveEntry(key,id,entry,stamp);changed++;
  }
  if(changed){

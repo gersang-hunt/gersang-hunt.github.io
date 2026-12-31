@@ -1,6 +1,6 @@
 // Run with node scripts/audit-menu.cjs. MOBILE=1 checks the drawer. LIVE=1 checks Pages in a fresh context.
 const {chromium}=require('playwright'),fs=require('fs'),path=require('path');
-(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});try{
 const p=await browser.newPage({viewport:process.env.MOBILE?{width:375,height:844}:{width:1440,height:960}}),errors=[],dir=path.resolve(__dirname,'..');
 p.on('pageerror',e=>errors.push(e.message.slice(0,120)));
 const live=process.env.LIVE==='1';

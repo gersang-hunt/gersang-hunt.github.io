@@ -39,3 +39,5 @@ for(const kind of ['use','craft_material','reward','drop']){
  assert.equal(result.rows[0].kind,'other');assert.equal(result.rows[0].qty,3);
 }
 console.log({items:Object.keys(db.items).length,icons,refs,materials,sockets:Object.keys(sockets).length,missing});
+
+assert(missing.every(id=>['13335','13336','13337','13348','13599','13620'].includes(id)), 'New missing icon '+missing.join(','));
