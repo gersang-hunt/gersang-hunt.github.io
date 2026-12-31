@@ -156,9 +156,10 @@ async function loadGroup(id,name,view='hunt'){
   g=withSavedPrices(g,previous);
   const names=g.items.filter(it=>!it.unavailable&&!/거래불가|계정귀속|\(거불\)/.test(it.name)).map(it=>it.name);
   const groupQuote123=Number.isSafeInteger(id)&&id>0;
-  const quote=ext&&groupQuote123&&targetName&&window.chrome?.runtime?.sendMessage
+  let quote=ext&&groupQuote123&&targetName&&window.chrome?.runtime?.sendMessage
    ? await chrome.runtime.sendMessage(ext,{type:'price',id,name:targetName,names}).catch(e=>({error:e.message})):null;
   if(sequence!==field.sequence)return;
+  if(!window.unified116?.())quote=null;
   if(priceSnapshot){
    g={...g,source:'snapshot',at:new Date(priceSnapshot.at).toISOString(),items:g.items.map(item=>{
     const k=canon(item.name),entry=snapshotPrices.get(k);
@@ -171,7 +172,7 @@ async function loadGroup(id,name,view='hunt'){
    const prices=new Map(quote.items.map(q=>[canon(q.name),q]));
    g={...g,source:'browser',at:quote.at,items:g.items.map(item=>{
     const q=prices.get(canon(item.name)),stamp=Date.parse(q?.at);
-    if(!q||!(q.market>0)||!stamp||stamp<(item.quoteAt||0))return item;
+    if(!q||!(q.market>0)||!validQuoteStamp131(stamp)||stamp<(item.quoteAt||0))return item;
     return {...item,market:q.market,quoteAt:stamp};
    })};
   }
@@ -183,7 +184,7 @@ async function loadGroup(id,name,view='hunt'){
   places.set(label,{name:label,element:row[1],air:row[2],rows:row[3]});
   const i=imported.findIndex(x=>x.id===id);
   if(i<0)imported.push(g);else imported[i]=g;
-  try{localStorage.setItem(liveKey,JSON.stringify(imported));}catch{$('storageStatus').textContent='이 브라우저의 저장 공간이 부족합니다.';}
+  try{saveGroups131();}catch{$('storageStatus').textContent='이 브라우저의 저장 공간이 부족합니다.';}
   for(const n of ['place','first','second'])if(!Array.from($(n).options).some(o=>o.value===label))$(n).add(new Option(label,label));
   if(view==='sim'){
    tabGrounds.sim=label;
@@ -238,7 +239,7 @@ async function refreshOldDropData(){
    const rec=DATA.places.find(p=>p[0]===label);
    places.set(label,{name:label,element:rec[1],air:rec[2],rows:rec[3]});
    imported[index]=group;
-   try{localStorage.setItem(liveKey,JSON.stringify(imported));}catch{}
+   try{saveGroups131();}catch{}
    render();
   }catch{}
  }

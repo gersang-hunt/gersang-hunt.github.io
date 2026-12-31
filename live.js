@@ -1,6 +1,27 @@
 const liveKey='jujak-geota-groups-v1';
 let imported=[];
-try{imported=JSON.parse(localStorage.getItem(liveKey)||'[]');}catch{}
+let badGroups131=false;
+function validGroup131(g){
+ return !!g&&typeof g.name==='string'&&g.name.trim()&&Array.isArray(g.formation)&&g.formation.every(m=>Array.isArray(m)&&typeof m[0]==='string'&&Number.isFinite(m[1]))&&
+  Array.isArray(g.items)&&g.items.every(it=>it&&typeof it.name==='string'&&Array.isArray(it.profile)&&it.profile.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])));
+}
+try{
+ const data=JSON.parse(localStorage.getItem(liveKey)||'[]');
+ imported=data.filter(validGroup131);badGroups131=imported.length!==data.length;
+}catch{badGroups131=true;}
+function saveGroups131(){
+ // Keep unreadable entries intact. Merge other tabs by ID when their observations are newer.
+ const saved=JSON.parse(localStorage.getItem(liveKey)||'[]');
+ if(!Array.isArray(saved))throw Error('invalid history');
+ const byID=new Map(imported.map(row=>[row.id,row]));
+ const merged=saved.map(old=>{
+  if(!validGroup131(old)||!byID.has(old.id))return old;
+  const next=byID.get(old.id);byID.delete(old.id);
+  return Date.parse(old.at)>Date.parse(next.at)?old:next;
+ });
+ localStorage.setItem(liveKey,JSON.stringify(merged.concat([...byID.values()])));
+}
+if(badGroups131&&document.getElementById('storageStatus'))document.getElementById('storageStatus').textContent='읽지 못한 사냥터 기록은 그대로 보관했어요.';
 const canon=s=>s.normalize('NFKC').replace(/[\s_]/g,'');
 for(const item of DATA.items)if(/거래불가|계정귀속|\(거불\)/.test(item[0]))item[3]='x';
 const ids=new Map(DATA.items.map((x,i)=>[canon(x[0]),i]));

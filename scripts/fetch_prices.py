@@ -345,7 +345,7 @@ def fetch_market_listings(category: str, name_field: str, log,
         ]
         if not stale or round_index == 3:
             break
-        log(f"  육의전[{category}] 스냅숏 변경 감지 — {len(stale)}페이지 다시 읽기")
+        log(f"  육의전[{category}] 스냅숏 변경 감지 - {len(stale)}페이지 다시 읽기")
         fetch_pages(stale)
 
     final_sig = page_signature(pages[1].get("contents") or [])

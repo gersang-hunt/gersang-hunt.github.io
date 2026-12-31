@@ -29,12 +29,19 @@ $('ranks').addEventListener('toggle',()=>{if($('ranks').open)window.renderCatalo
 if($('ranks').open)window.renderCatalogRanking(inputConditions());
 
 const historyKey='jujak-hunt-sessions-v1';
-let sessions=[];
-try{const saved=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(saved))sessions=saved;}catch{}
+let sessions=[],historyUnreadable=false;
+function validTrial(s){
+ return !!s&&typeof s.name==='string'&&Number.isFinite(s.time)&&Number.isFinite(new Date(s.time).getTime())&&
+  Number.isFinite(s.minutes)&&s.minutes>0&&Number.isSafeInteger(s.fights)&&s.fights>=0&&
+  Number.isFinite(s.packs)&&s.packs>0&&Number.isFinite(s.expected)&&Number.isFinite(s.actual);
+}
+try{const saved=JSON.parse(localStorage.getItem(historyKey)||'[]');if(Array.isArray(saved))sessions=saved;else historyUnreadable=true;}catch{historyUnreadable=true;}
 let trialSignature='',drafts=new Map(),readySession;
 const signed=n=>(n>0?'+':'')+money(n);
 function showHistory(){
- $('trialHistory').innerHTML=sessions.length?'<h3>저장한 측정 기록</h3>'+sessions.map(s=>'<details><summary>'+escapeHtml(s.name)+' · '+escapeHtml(new Date(s.time).toLocaleString('ko-KR'))+' · '+signed(s.actual-s.expected)+'</summary><p>'+s.minutes+'분 · '+s.fights+'전투 · 전투당 '+quantities.format(s.packs)+'부대 · 예상 '+money(s.expected)+' · 실제 '+money(s.actual)+'</p></details>').join(''):'';
+ const visible=sessions.filter(validTrial);
+ $('trialHistory').innerHTML=visible.length?'<h3>저장한 측정 기록</h3>'+visible.map(s=>'<details><summary>'+escapeHtml(s.name)+' · '+escapeHtml(new Date(s.time).toLocaleString('ko-KR'))+' · '+signed(s.actual-s.expected)+'</summary><p>'+s.minutes+'분 · '+s.fights+'전투 · 전투당 '+quantities.format(s.packs)+'부대 · 예상 '+money(s.expected)+' · 실제 '+money(s.actual)+'</p></details>').join(''):'';
+ if(historyUnreadable||visible.length!==sessions.length){const note=document.createElement('p');note.textContent=historyUnreadable?'저장 기록을 읽지 못해 덮어쓰기를 중단했어요.':'읽지 못한 기록 '+(sessions.length-visible.length)+'건은 원본에 그대로 보관했어요.';$('trialHistory').append(note);}
 }
 showHistory();
 function trialInputRows(place,rows){
@@ -52,7 +59,7 @@ window.updateTrial=function(){
  const packs=$('packs').value==='mix'?2+$('mix').valueAsNumber/100:Number($('packs').value);
  $('trialPlace').textContent=place.name+' · 전투당 평균 '+quantities.format(packs)+'부대';
  $('trialCashLabel').hidden=!totalMode;$('trialItems').hidden=totalMode;
- const valid=$('trialMinutes').validity.valid && $('trialFights').validity.valid && Number.isFinite(packs) && packs>=1 && packs<=3;
+ const valid=Number.isSafeInteger(fights)&&Number.isFinite(minutes)&&Number.isFinite(fights*60/minutes)&&$('trialMinutes').validity.valid && $('trialFights').validity.valid && Number.isFinite(packs) && packs>=1 && packs<=3;
  const conditions={...inputConditions(),mode:'hour',hours:valid?minutes/60:1,perHour:valid?fights*60/minutes:0,packsPerFight:packs,invalid:!valid,exact:true};
  const result=details(place,conditions);
  trialInputRows(place,result.rows);
@@ -62,12 +69,13 @@ window.updateTrial=function(){
  let actual=0,unpriced=0;
  for(const row of result.rows){
   const count=Number(draft[row.id]||0);
+  if(!Number.isSafeInteger(count)||count<0){if(!totalMode)actual=NaN;continue;}
   if(count && row.price==null)unpriced++;
   actual+=count*(row.price||0);
  }
  if(totalMode)actual=$('trialCash').valueAsNumber;
  const validActual=totalMode?Number.isSafeInteger(actual)&&actual>=0:!$('trialItems').querySelector('input:invalid');
- if(!valid||!validActual){$('trialResult').textContent='실제 시간·전투 수와 매출 또는 획득 개수를 입력하세요.';return;}
+ if(!valid||!validActual||!Number.isSafeInteger(actual)||!Number.isFinite(actual*60/minutes)||!Number.isFinite(result.total)){$('trialResult').textContent='실제 시간·전투 수와 매출 또는 획득 개수를 입력하세요.';return;}
  if(!totalMode && unpriced){$('trialResult').textContent='획득한 품목 중 단가 미확인 '+unpriced+'건 · 드랍 항목에서 가격을 입력해 주세요.';return;}
  const difference=actual-result.total;
  $('trialResult').textContent='예상 '+money(result.total)+' · 실제 '+money(actual)+' · 차이 '+signed(difference)+(result.total?' ('+(difference/result.total*100).toFixed(1)+'%)':'')+' · 실제 시간당 '+money(actual*60/minutes)+(result.pending?' · 예상 매출 일부 미산정':'');
@@ -84,7 +92,11 @@ $('verify').addEventListener('input',e=>{
 $('trialSave').addEventListener('click',()=>{
  window.updateTrial();
  if(!readySession){$('trialStatus').textContent='입력값을 확인해 주세요.';return;}
- const next=[readySession,...sessions];
+ if(historyUnreadable){$('trialStatus').textContent='기존 기록을 읽지 못해 저장을 중단했어요.';return;}
+ let prior;
+ try{prior=JSON.parse(localStorage.getItem(historyKey)||'[]');if(!Array.isArray(prior))throw Error();}
+ catch{$('trialStatus').textContent='기존 기록을 읽지 못해 저장을 중단했어요.';return;}
+ const next=[readySession,...prior];
  try{localStorage.setItem(historyKey,JSON.stringify(next));sessions=next;showHistory();$('trialStatus').textContent='이 브라우저에 측정 기록을 저장했습니다.';}
  catch{$('trialStatus').textContent='기록 저장에 실패했습니다.';}
 });

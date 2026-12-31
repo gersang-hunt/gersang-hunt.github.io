@@ -33,9 +33,11 @@ function applyLiveEntry(key,id,entry,stamp){
  }
 }
 // items: [{name, rawShop?, sell?, bonus?, market?, amount?}] — amount 는 확장 프로그램 item-price 응답의 육의전 최저가.
+function validQuoteStamp131(stamp){return Number.isSafeInteger(stamp)&&stamp>0&&stamp<=Date.now()+300000;}
 function rememberLivePrices(items, at){
  if(!Array.isArray(items)||!items.length)return 0;
- const stamp=Number.isFinite(Number(at))?Number(at):(Date.parse(at)||Date.now());
+ const stamp=Number.isFinite(Number(at))?Number(at):Date.parse(at);
+ if(!validQuoteStamp131(stamp))return 0;
  const store=readLiveItemStore();
  let changed=0;
  for(const it of items){
@@ -44,7 +46,7 @@ function rememberLivePrices(items, at){
   const existing=snapshotPrices.get(key)||null;
   const prior=Array.isArray(store[key])?store[key]:null;
   if(stamp<(quoteTimes.get(key)||priceSnapshot?.at||0))continue;
-  if(prior && (Number(prior[3])||0)>stamp)continue;
+  if(prior && validQuoteStamp131(Number(prior[3])) && Number(prior[3])>stamp)continue;
   const rawShop=it.rawShop!=null&&Number.isFinite(Number(it.rawShop))?Number(it.rawShop)
    :(it.sell!=null&&Number.isFinite(Number(it.sell))?Number(it.sell):null);
   const hasMarket=it.market!==undefined||it.amount!==undefined;
@@ -72,7 +74,7 @@ function applyLiveItemMemory(){
  for(const [key,entry] of Object.entries(store)){
   if(!Array.isArray(entry)||entry.length<4)continue;
   const stamp=Number(entry[3])||0;
-  if(stamp<=(quoteTimes.get(key)||floor))continue;
+  if(!validQuoteStamp131(stamp)||!Number.isSafeInteger(entry[2])||entry[2]<=0||entry[2]>1e12||stamp<=(quoteTimes.get(key)||floor))continue;
   applyLiveEntry(key,ids.get(key)??null,entry,stamp);applied++;
  }
  return applied;
@@ -80,12 +82,14 @@ function applyLiveItemMemory(){
 
 function applySnapshot(data){
  if(!data || typeof data!=='object' || !data.items || data.server?.id!==2 || data.server?.name!=='주작')return 0;
- const at=Date.parse(data.updatedAt||'')||Date.now();
+ const at=Date.parse(data.updatedAt||'');
+ if(!validQuoteStamp131(at))return 0;
  let applied=0;
  for(const [name,entry] of Object.entries(data.items)){
-  if(!Array.isArray(entry))continue;
+  if(!Array.isArray(entry)||entry.length<3||![entry[0],entry[2]].every(v=>v===null||Number.isSafeInteger(v)&&v>=0&&v<=1e12)||![0,1,false,true].includes(entry[1]))continue;
   const shop=snapshotShop(entry), key=canon(name);
-  const stamp=Date.parse(data.retained?.[name])||at;
+  const stamp=Object.hasOwn(data.retained||{},name)?Date.parse(data.retained[name]):at;
+  if(!validQuoteStamp131(stamp)||stamp>at)continue;
   if((quoteTimes.get(key)||0)>stamp)continue;
   quoteTimes.set(key,stamp);
   snapshotPrices.set(key,entry);

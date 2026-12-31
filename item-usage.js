@@ -758,7 +758,7 @@
  function paintPrices(row,catalog,prices) {
   const box=$('usagePrices');box.hidden=false;box.replaceChildren();
   const listing=prices?.listing;
-  const liveListing=listing && Date.parse(listing.asOf)>(quoteTimes.get(canon(row.name))||0) ? listing : null;
+  const liveListing=listing && validQuoteStamp131(Date.parse(listing.asOf)) && Date.parse(listing.asOf)>=(quoteTimes.get(canon(row.name))||0) ? listing : null;
   const base=$('bonus').value==='0';
   const id=ids.get(canon(row.name)),local=id==null?null:DATA.items[id];
   const exactLocal=local && useKey(local[0])===useKey(row.name);
@@ -768,7 +768,7 @@
   const shop=catalog?hasSnapshot?stored.shop:((base?prices?.base:prices?.shop)??(!base&&exactLocal?local[1]:null)??stored.shop):row.shop;
   const importedMarket=exactLocal && livePrices.has(id)?local[2]:null;
   const fallbackMarket=hasSnapshot?stored.market:((exactLocal?local[2]:null)??listing?.amount??null);
-  const market=catalog?(liveListing?liveListing.amount:hasSnapshot?stored.market:(importedMarket??fallbackMarket)):row.auction;
+  const market=liveListing?liveListing.amount:catalog?(hasSnapshot?stored.market:(importedMarket??fallbackMarket)):row.auction;
   for(const [label,value,mode] of [['상재가',shop,'s'],['육의전가',market,'m']]){
    const useShared=mode==='s'&&value==null&&shared!=null&&!row.unavailable;
    const part=element('div');part.append(element('small',useShared?'상재가 · 동명 품목 참고':label),element('strong',useShared?money(shared):row.unavailable?'거래불가':value==null?(catalog&&liveListing&&mode==='m'?'등록가 없음':'미확인'):money(value),mode));
@@ -776,6 +776,10 @@
     const srcLabel=liveListing?.source||(stored.at>priceSnapshot?.at?'브라우저 조회 시세':stored.at?'저장된 주작 시세':(listing?.source||'계산기에 저장된 시세'));
     const time=liveListing?.asOf?new Date(liveListing.asOf):(stored.at?new Date(stored.at):null);
     part.append(element('small',srcLabel+(time && Number.isFinite(+time)?' · '+time.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')));
+   }
+   if(mode==='m'&&!row.unavailable&&!row.heroCode&&!row.isMonster&&!window.unified116?.()){
+    const enabled=$('share116')?.checked;
+    part.append(element('small',enabled?'통합 확장 연결 안 됨':'웹 자동 조회 꺼짐 · 예상수익에서 설정'));
    }
    box.append(part);
   }
@@ -820,9 +824,13 @@
   const fromQuote=quote=>!quote || quote.error || quote.amount===undefined ? null : {...quote,amount:quote.amount==null?null:Number(quote.amount),asOf:quote.asOf||quote.at,source:quote.source||'내 브라우저에서 거타 조회'};
   const applyQuote=(data,quote)=>{
    const listing=fromQuote(quote);
-   if(!listing||!(listing.amount>0))return;
+   if(!window.unified116?.())return;
+   if(!listing||!Number.isSafeInteger(listing.amount)||listing.amount<=0||listing.amount>1e12||!validQuoteStamp131(Date.parse(listing.asOf))){
+    if(quotePromise)$('usagePrices').lastElementChild?.append(element('small',quote?.until?'자동 조회 일시 중단 · 기존 정보 유지':'새 시세 미확인 · 기존 정보 유지'));
+    return;
+   }
    // 도감에서 확인한 최신 시세를 도감·제작 계산기·사냥터가 함께 쓰도록 기억한다.
-   if(typeof rememberLivePrices==='function')rememberLivePrices([{name:row.name,market:listing.amount}],Date.parse(listing.asOf)||Date.now());
+   if(typeof rememberLivePrices==='function')rememberLivePrices([{name:row.name,market:listing.amount}],Date.parse(listing.asOf));
    paintPrices(row,fromCatalog,{...(data?.prices||{}),listing});
   };
   $('usageMonsters').parentElement.hidden=fromCatalog;

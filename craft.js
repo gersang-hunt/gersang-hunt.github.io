@@ -125,13 +125,14 @@
         try { quote = await query123(name); }
         catch { quote = null; }
         if (quote?.until) {liveQueue=[];liveAsked.clear();break;}
-        if (quote && !quote.error && quote.amount > 0) {
-          const at = Date.parse(quote.asOf || quote.at) || Date.now();
+        if (!liveExtension()){liveQueue=[];liveAsked.clear();break;}
+        if (quote && !quote.error && quote.amount > 0 && validQuoteStamp131(Date.parse(quote.asOf || quote.at))) {
+          const at = Date.parse(quote.asOf || quote.at);
           liveAsked.set(canon(name),at+21600000);
           if (typeof rememberLivePrices === 'function') {
             rememberLivePrices([{ name, market: quote.amount == null ? null : Number(quote.amount) }], at);
           }
-        }
+        }else liveAsked.set(canon(name),Date.now()+300000);
         /* 거타 서버에 부담을 주지 않도록 품목 사이를 조금 띄운다. */
         await new Promise(resolve => setTimeout(resolve, 160));
       }
