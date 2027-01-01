@@ -51,4 +51,25 @@ for(const v of ['item-ranking','ranks'])await check('solo-'+v,async()=>{
  else{await fill('#search','가짜 운영자');await click('[data-group-id^="m:"]')}
  await dest();assert.equal(await ev(()=>activeGround('drops')),'가짜 운영자')
 });
+await check('exe-codex-drops-hunt',async()=>{
+ await p.goto((live?'https://gersang-hunt.github.io/':'https://board.test/')+'?item='+encodeURIComponent('백상회의 피 묻은 서신')+'#codex');
+ await p.locator('.drop-card-btn').filter({hasText:'백상회_밀정'}).first().click();
+ await click('#usageContent .monster-ground-btn');
+ await p.waitForFunction(()=>document.querySelector('#dropsCurrent').textContent.includes('백상회_밀정'));
+ assert(await l('#dropTotal').isVisible());
+ assert.equal(await p.locator('#drops .price-health,#lookup .price-health').count(),0);
+ const amount=await l('#dropTotal').innerText();
+ assert.match(amount,/^[0-9,]+냥$/);
+ await go('hunt');
+ assert(await l('#firstCard .amount').isVisible());
+ assert.match(await l('#first').inputValue(),/백상회_밀정/);
+ assert.equal(await l('#firstCard .amount').innerText(),amount);
+ await open('setup');await click('[data-hours="3"]');
+ const next=await l('#firstCard .amount').innerText();
+ assert.notEqual(next,amount);
+ await go('drops');await open('drops');
+ assert.equal(await l('#dropTotal').innerText(),next);
+ assert.match(await l('#dropRate').innerText(),/시간당/);
+ assert(await ev(()=>document.documentElement.scrollWidth<=innerWidth));
+});
 log('DONE')}finally{await browser.close()}})()

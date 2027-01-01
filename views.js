@@ -15,6 +15,7 @@ let activeHuntView='hunt';
 function openHuntView(id, writeHistory=true, reveal=false){
  const key = Object.keys(huntViews).find(k=>k===id || huntViews[k].slice(2).includes(id)) || 'hunt';
  const [title,description,...visible]=huntViews[key];
+ const carryDrops=activeHuntView==='drops'&&key==='hunt'&&id!=='setup';
  activeHuntView=key;
  for(const view of ['drops','sim'])$(view+'GroundSearch').hidden=key!==view;
  document.querySelectorAll('main details[open]').forEach(panel=>{panel.open=false;});
@@ -36,6 +37,16 @@ function openHuntView(id, writeHistory=true, reveal=false){
  else if(key!=='settings' && key!=='codex')shared.append(setup);
  shared.hidden=['hunt','settings','codex','craft'].includes(key);
  setup.hidden=key==='settings'||key==='codex'||key==='craft';
+ if(carryDrops){
+  const label=activeGround('drops');
+  if($('place').value!==label){
+   $('place').value=label;
+   resetGroundFinder('hunt');
+   $('finder').value=label;
+   render();save();
+  }
+  $('compare').open=true;
+ }
  if(reveal && $(id)?.tagName==='DETAILS')$(id).open=true;
  document.querySelectorAll('[data-view], .release-link').forEach(link=>{
   if((link.dataset.view||'settings')===key)link.setAttribute('aria-current','page');

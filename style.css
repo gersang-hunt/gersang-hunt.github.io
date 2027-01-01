@@ -3284,3 +3284,20 @@ details > summary:active { background-color: rgba(255, 255, 255, .045); }
 .hunt-xp details:last-child>summary{color:#ffcc86}
 .hunt-xp details>b{display:block;margin-top:10px}
 .hunt-xp .xp-line{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;border-bottom:1px solid #253044;font-variant-numeric:tabular-nums}
+
+/* Same calculation as the selected hunting ground's first comparison card. */
+#drops .drop-overview {display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;padding:1rem 1.1rem}
+#drops .drop-overview>div:first-child {flex:1 1 320px;min-width:0;overflow-wrap:anywhere}
+#drops .drop-overview :is(.hint,.liveinfo) {margin:0;padding:0;line-height:1.6}
+#drops .drop-overview .liveinfo {margin-top:.3rem}
+.drop-money {display:grid;text-align:right;gap:4px;max-width:100%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.drop-money span,.drop-money small {color:var(--muted);font-size:.81rem}
+.drop-money strong {font-size:clamp(1.25rem,2vw,1.6rem);color:var(--gold);line-height:1.2}
+.stored-health {color:var(--muted);margin-bottom:1rem}
+.stored-health summary {cursor:pointer}
+@media(max-width:660px){
+ #drops .drop-overview {padding:.9rem;gap:10px}
+ .drop-money {border-top:1px solid var(--line);padding-top:.75rem;flex:1 0 100%;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px}
+ .drop-money span {text-align:left}
+ .drop-money small {grid-column:1/-1}
+}

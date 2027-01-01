@@ -142,6 +142,7 @@ bindGroundFinder('sim','simFinder','simMatches','simLookup');
 
 async function loadGroup(id,name,view='hunt'){
  const field=groundFinders.get(view), sequence=++field.sequence, initialView=activeHuntView;
+ if(view!=='sim')resetGroundFinder(view==='drops'?'hunt':'drops');
  clearTimeout(field.timer);
  field.status.textContent='편성·드랍·주작 시세 조회 중…';
  try{
@@ -189,24 +190,25 @@ async function loadGroup(id,name,view='hunt'){
   if(view==='sim'){
    tabGrounds.sim=label;
   }else{
-   if(view==='hunt'){
-    $('place').value=label;
-    resetGroundFinder('drops');
-   }
+   $('place').value=label;
+   if(view==='drops')$('finder').value=label;
    tabGrounds.drops=label;
    $('itemSearch').value='';
   }
   field.input.value=g.name;
   field.results.replaceChildren();
   field.status.textContent=g.items.length+'품목 · '+(g.source==='browser'?(quote?.cached?'통합 캐시':'통합 조회')+' · '+new Date(g.at).toLocaleString('ko-KR'):g.source==='snapshot'?'거타 시세 · 마지막 갱신 '+new Date(g.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST':g.source?'실시간 시세 연결 안 됨 · 저장 자료 사용':'거타 시세 조회 완료');
-  if(quote?.error)field.status.textContent+=' · PC 조회 실패 ('+quote.error+')';
+  if(view==='drops')field.status.textContent='';
+  if(quote?.error||quote?.until)field.status.textContent=quote.until?'시세 조회 일시 중단 · 기존 단가 유지':'새 시세 조회 실패 · 기존 단가 유지';
+  if(view==='drops'&&activeHuntView==='hunt')$('compare').open=true;
+  if(view!=='sim')$('first').value=label;
   save();
   if(activeHuntView===initialView){
    if(view==='hunt')openHuntView('drops',true,true);
    else if(view===activeHuntView)$(view).open=true;
   }
   render();
-  if(ext&&!quote?.error&&!quote?.until)list123(names.filter(n=>!quote?.items?.some(q=>canon(q.name)===canon(n))),()=>sequence===field.sequence&&(activeHuntView===initialView||(view==="hunt"&&activeHuntView==="drops")));
+  if(ext&&!quote?.error&&!quote?.until)list123(names.filter(n=>!quote?.items?.some(q=>canon(q.name)===canon(n))),()=>sequence===field.sequence&&(activeHuntView===initialView||(view!=="sim"&&["hunt","drops"].includes(activeHuntView))));
  }catch(error){if(sequence===field.sequence)field.status.textContent=error.message;}
 }
 

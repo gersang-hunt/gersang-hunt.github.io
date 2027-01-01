@@ -313,8 +313,11 @@ function render(rebuild=true) {
   const detail = byName.get(activeGround('drops'));
   $('dropsCurrent').textContent = detail.place.name;
   $('simCurrent').textContent = activeGround('sim');
-  $('detailStatus').textContent = detail.place.name+' · '+detail.rows.length+'품목'+(detail.pending?' · 미산정 '+detail.pending+'건':'');
-  $('detailStatus').textContent+=' · '+confidence132(detail.rows);
+  $('detailStatus').textContent=[detail.place.name,detail.rows.length+'품목',confidence132(detail.rows)].filter(Boolean).join(' · ');
+  $('dropPeriod').textContent=c.invalid?'예상수익':c.hours+'시간 예상수익';
+  $('dropTotal').textContent=c.invalid?'—':money(detail.total);
+  $('dropRate').hidden=c.invalid||c.hours===1;
+  $('dropRate').textContent=c.invalid?'':'시간당 '+money(detail.total/c.hours);
   $('monsters').innerHTML = '<p class="hint">한 부대 기준</p><ul>'+detail.formation.map(([name,count])=>'<li>'+escapeHtml(name)+' × '+count+'</li>').join('')+'</ul>';
   if(window.huntXp){
     const el=$('formation');
@@ -324,8 +327,12 @@ function render(rebuild=true) {
     if(host.dataset.key!==id){host.replaceChildren(window.huntXp.panel(detail.place.name,detail.formation,true));host.dataset.key=id;}
   }
   const live=liveMeta.get(detail.place.name);
-  const stamp=at=>new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST';
-  $('liveInfo').textContent=live?live.location+' · '+(live.source==='rates'?(window.priceSnapshot?'거타 시세 · 마지막 갱신 '+stamp(window.priceSnapshot.at)+' · 편성·확률표는 저장 자료':'실시간 조회 불가 · 저장 편성·확률표 사용 · 단가는 기존 확인값(기본 2026. 11. 24.) 또는 미확인'):(live.source==='browser'?'내 브라우저에서 거타 조회 ':live.source==='snapshot'?'거타 시세 · 마지막 갱신 ':live.source==='saved'?'마지막 확인 ':'거타 조회 ')+(live.source==='rates'?'':stamp(live.at)))+(live.missing.length?' · 일부 수익 제외 · 확률표 미연결: '+live.missing.join(', '):''):(window.priceSnapshot?'기본 편성표 · 거타 시세 마지막 갱신 '+stamp(window.priceSnapshot.at)+' · 사냥터를 검색해 선택하면 확률표를 다시 불러옵니다':'기본 검산표 · 2026. 11. 24. · 사냥터를 검색해 선택하면 시세 조회');
+  const stamp=at=>new Date(at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})+' KST';
+  const source=live?.source==='browser'&&live.at?'내 브라우저에서 거타 조회 '+stamp(live.at):
+    live?.source==='saved'&&live.at?'저장된 편성 · '+stamp(live.at):
+    live&&!live.source&&live.at?'거타 조회 '+stamp(live.at):
+    window.priceSnapshot?'저장된 주작 시세 · '+stamp(window.priceSnapshot.at):'기본 단가';
+  $('liveInfo').textContent=[live?.location,source,live?.missing?.length?'확률 미확인 · '+live.missing.join(', '):''].filter(Boolean).join(' · ');
   $('qtyHeader').textContent=c.hours+'시간 기대량';
   showDropRows(detail,c,rebuild);
   window.updateItemRanking?.();
