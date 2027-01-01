@@ -1,7 +1,7 @@
 (function(scope){
 "use strict";
 const BLANK_GIF="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-const CACHE_TAG="425";
+const CACHE_TAG="75921";
 const KEEP_PREFIX=/^(각성|각성된|무신의|선조의|개량된|어린|상급|중급|하급|최상급|전설|신수|신수부|고대|강화된|세공된|진|眞|무신)$/;
 const HERO_ALIASES={
  "신수아이라바타":"T79",
